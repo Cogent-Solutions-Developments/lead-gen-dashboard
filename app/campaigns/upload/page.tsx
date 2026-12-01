@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
@@ -13,8 +13,10 @@ import {
 import { toast } from "sonner";
 import { EventRegistryPicker } from "@/components/events/EventRegistryPicker";
 import { createCampaignFromUpload } from "@/lib/apiRouter";
+import { buildCampaignDetailHref, CAMPAIGN_KIND_QUERY_PARAM, ROUNDTABLE_PATH } from "@/lib/campaignNavigation";
 import { persistCampaignUploadSummary } from "@/lib/campaignUploadSummary";
 import { useAuth } from "@/hooks/useAuth";
+import { usePersona } from "@/hooks/usePersona";
 import { getCachedAuthUserDisplayName, listActiveEventRegistry, listAdminEvents, type AdminEventItem } from "@/lib/auth";
 import { LEAD_TYPE_OPTIONS, type LeadType } from "@/lib/leads/leadTypes";
 
@@ -72,10 +74,15 @@ function getDisplayName(user: ReturnType<typeof useAuth>["user"]) {
   return values.find((value) => !rolePlaceholders.has(value.toLowerCase())) || "there";
 }
 
-export default function UploadCampaignPage() {
+function CampaignUploadForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const { persona } = usePersona();
   const { isSuperAdmin, user } = useAuth();
+  const isRoundtable = searchParams.get(CAMPAIGN_KIND_QUERY_PARAM) === "roundtable";
+  const canUploadRoundtable = isSuperAdmin && persona === "sales";
   const leadSheetInputRef = useRef<HTMLInputElement | null>(null);
+  const submittingRef = useRef(false);
 
   const [events, setEvents] = useState<AdminEventItem[]>([]);
   const [eventsLoading, setEventsLoading] = useState(false);
@@ -87,12 +94,16 @@ export default function UploadCampaignPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    if (!user || isSuperAdmin) return;
-    router.replace("/my-leads?upload=1");
-  }, [isSuperAdmin, router, user]);
+    if (!user) return;
+    if (isRoundtable && !canUploadRoundtable) {
+      router.replace(persona === "sales" ? ROUNDTABLE_PATH : "/campaigns");
+    } else if (!isSuperAdmin) {
+      router.replace("/my-leads?upload=1");
+    }
+  }, [canUploadRoundtable, isRoundtable, isSuperAdmin, persona, router, user]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || isRoundtable) return;
     let active = true;
     const loadEvents = async () => {
       setEventsLoading(true);
@@ -116,7 +127,7 @@ export default function UploadCampaignPage() {
     return () => {
       active = false;
     };
-  }, [isSuperAdmin, user]);
+  }, [isRoundtable, isSuperAdmin, user]);
 
   const selectedEvent = useMemo(
     () => events.find((item) => item.id === selectedEventId) ?? null,
@@ -124,7 +135,7 @@ export default function UploadCampaignPage() {
   );
   const displayName = getDisplayName(user);
   const firstName = displayName.split(/\s+/)[0] || "there";
-  const pageTitle = isSuperAdmin ? "Campaign Upload" : "Upload Leads";
+  const pageTitle = isRoundtable ? "Roundtable Campaign Upload" : isSuperAdmin ? "Campaign Upload" : "Upload Leads";
 
   const validateLeadSheet = (file: File | null) => {
     if (!file) return "A CSV or XLSX lead sheet is required.";
@@ -135,10 +146,12 @@ export default function UploadCampaignPage() {
   };
 
   const validateForm = () => {
-    if (!selectedEvent) return "Event selection is required.";
-    if (!selectedEvent.isActive) return "Selected event is inactive. Activate it before uploading leads.";
-    if (!selectedEvent.eventName.trim()) return "Selected event is missing a name.";
-    if (!selectedEvent.location?.trim()) return "Selected event is missing a location.";
+    if (!isRoundtable) {
+      if (!selectedEvent) return "Event selection is required.";
+      if (!selectedEvent.isActive) return "Selected event is inactive. Activate it before uploading leads.";
+      if (!selectedEvent.eventName.trim()) return "Selected event is missing a name.";
+      if (!selectedEvent.location?.trim()) return "Selected event is missing a location.";
+    }
     if (!leadType) return "Lead type is required.";
     return validateLeadSheet(leadSheet);
   };
@@ -168,6 +181,7 @@ export default function UploadCampaignPage() {
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (submittingRef.current || (isRoundtable && !canUploadRoundtable)) return;
 
     const error = validateForm();
     if (error) {
@@ -175,18 +189,22 @@ export default function UploadCampaignPage() {
       return;
     }
 
-    if (!leadSheet) return;
-    if (!selectedEvent) return;
-    if (!leadType) return;
+    const campaignFields = isRoundtable
+      ? { campaignKind: "roundtable" as const }
+      : selectedEvent && {
+          name: selectedEvent.eventName,
+          location: selectedEvent.location || "",
+          date: selectedEvent.date || "",
+          eventRegistryId: selectedEvent.id,
+        };
+    if (!leadSheet || !leadType || !campaignFields) return;
 
+    submittingRef.current = true;
     setIsSubmitting(true);
     try {
       const response = await createCampaignFromUpload({
-        name: selectedEvent.eventName,
-        location: selectedEvent.location || "",
+        ...campaignFields,
         category: category.trim(),
-        date: selectedEvent.date || "",
-        eventRegistryId: selectedEvent.id,
         icp: notes.trim(),
         leadType,
         leadSheet,
@@ -203,16 +221,19 @@ export default function UploadCampaignPage() {
       } else if (!isSuperAdmin) {
         router.push("/campaigns");
       } else {
-        router.push(`/campaigns/${response.id}`);
+        router.push(buildCampaignDetailHref(response.id, 1, isRoundtable ? "roundtable" : undefined));
       }
     } catch (error: unknown) {
       toast.error("Failed to upload campaign", {
         description: getApiErrorMessage(error),
       });
     } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
     }
   };
+
+  if (isRoundtable && !canUploadRoundtable) return null;
 
   return (
     <div className="flex h-[calc(100dvh-3rem)] min-h-0 flex-col overflow-hidden bg-transparent p-1 font-sans">
@@ -220,11 +241,11 @@ export default function UploadCampaignPage() {
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <Link
-              href="/dashboard"
+              href={isRoundtable ? ROUNDTABLE_PATH : "/dashboard"}
               className="inline-flex items-center text-xs font-medium text-zinc-400 transition-colors hover:text-zinc-950"
             >
               <ArrowLeft className="mr-2 h-3 w-3" />
-              Return to dashboard
+              {isRoundtable ? "Back to Roundtable" : "Return to dashboard"}
             </Link>
 
             <div className="mt-6">
@@ -240,7 +261,7 @@ export default function UploadCampaignPage() {
           <button
             form="upload-campaign-form"
             type="submit"
-            disabled={isSubmitting || eventsLoading}
+            disabled={isSubmitting || (!isRoundtable && eventsLoading)}
             className="inline-flex h-10 min-w-36 items-center justify-center gap-2 self-start rounded-full border border-zinc-950 bg-transparent px-6 text-sm font-semibold text-zinc-950 transition-all hover:border-blue-600 hover:bg-blue-600 hover:text-white active:scale-[0.98] disabled:opacity-50 lg:self-auto"
           >
             {isSubmitting ? (
@@ -270,12 +291,14 @@ export default function UploadCampaignPage() {
               Upload campaign data
             </h2>
             <p className="max-w-3xl text-base font-light leading-relaxed text-zinc-500">
-              Welcome back, {firstName}. Select an active event, add lead context, and attach the lead sheet in one upload.
+              {isRoundtable
+                ? "Attach the Roundtable lead sheet. The campaign name uses the upload date."
+                : `Welcome back, ${firstName}. Select an active event, add lead context, and attach the lead sheet in one upload.`}
             </p>
           </div>
 
           <div className="mt-7 grid min-h-[30rem] flex-1 items-stretch gap-x-10 gap-y-8 xl:grid-cols-[minmax(18rem,0.85fr)_minmax(0,1.15fr)] xl:grid-rows-[auto_minmax(0,1fr)] 2xl:gap-x-16">
-            <div className="space-y-4 xl:col-start-1 xl:row-start-1">
+            {isRoundtable ? null : <div className="space-y-4 xl:col-start-1 xl:row-start-1">
               <p className="text-xs font-medium text-zinc-400">
                 Active event <span aria-hidden="true" className="text-red-500">*</span>
               </p>
@@ -317,7 +340,7 @@ export default function UploadCampaignPage() {
                   </div>
                 </div>
               ) : null}
-            </div>
+            </div>}
 
             <div className="grid h-full min-h-0 gap-x-10 gap-y-8 md:grid-cols-2 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:grid-rows-[auto_minmax(0,1fr)] xl:border-l xl:border-zinc-200 xl:pl-10 2xl:pl-16">
               <div className="space-y-4">
@@ -366,7 +389,7 @@ export default function UploadCampaignPage() {
               </div>
             </div>
 
-            <div className="flex min-h-[15rem] flex-col space-y-4 xl:col-start-1 xl:row-start-2">
+            <div className={`flex min-h-[15rem] flex-col space-y-4 xl:col-start-1 ${isRoundtable ? "xl:row-span-2 xl:row-start-1" : "xl:row-start-2"}`}>
               <p className="text-xs font-medium text-zinc-400">
                 Lead sheet <span aria-hidden="true" className="text-red-500">*</span>
               </p>
@@ -427,5 +450,13 @@ export default function UploadCampaignPage() {
         </section>
       </form>
     </div>
+  );
+}
+
+export default function UploadCampaignPage() {
+  return (
+    <Suspense>
+      <CampaignUploadForm />
+    </Suspense>
   );
 }

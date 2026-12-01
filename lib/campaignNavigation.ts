@@ -1,6 +1,16 @@
 export const CAMPAIGN_PAGE_QUERY_PARAM = "page";
 export const CAMPAIGN_RETURN_PAGE_QUERY_PARAM = "fromPage";
 export const CAMPAIGN_SELECTED_QUERY_PARAM = "selected";
+export const CAMPAIGN_KIND_QUERY_PARAM = "campaignKind";
+export const CAMPAIGN_UPLOAD_PATH = "/campaigns/upload";
+export const ROUNDTABLE_PATH = "/roundtable";
+export const ROUNDTABLE_UPLOAD_HREF = `${CAMPAIGN_UPLOAD_PATH}?${CAMPAIGN_KIND_QUERY_PARAM}=roundtable`;
+
+export type CampaignKind = "standard" | "roundtable";
+
+function getCampaignListPath(kind?: CampaignKind) {
+  return kind === "roundtable" ? ROUNDTABLE_PATH : "/campaigns";
+}
 
 export type CampaignFilterSnapshot = {
   eventRegistryId?: string;
@@ -37,7 +47,7 @@ export function parseCampaignPageParam(value: string | null) {
   return Math.max(1, Math.floor(parsed));
 }
 
-export function buildCampaignDetailHref(campaignId: string, page: number) {
+export function buildCampaignDetailHref(campaignId: string, page: number, kind?: CampaignKind) {
   const safePage = parseCampaignPageParam(String(page));
   const params = new URLSearchParams();
 
@@ -46,11 +56,11 @@ export function buildCampaignDetailHref(campaignId: string, page: number) {
   }
 
   const query = params.toString();
-  const pathname = `/campaigns/${encodeURIComponent(campaignId)}`;
+  const pathname = `${getCampaignListPath(kind)}/${encodeURIComponent(campaignId)}`;
   return query ? `${pathname}?${query}` : pathname;
 }
 
-export function buildCampaignListReturnHref(page: number, campaignId: string) {
+export function buildCampaignListReturnHref(page: number, campaignId: string, kind?: CampaignKind) {
   const safePage = parseCampaignPageParam(String(page));
   const params = new URLSearchParams();
 
@@ -59,5 +69,5 @@ export function buildCampaignListReturnHref(page: number, campaignId: string) {
   }
   params.set(CAMPAIGN_SELECTED_QUERY_PARAM, campaignId);
 
-  return `/campaigns?${params.toString()}`;
+  return `${getCampaignListPath(kind)}?${params.toString()}`;
 }

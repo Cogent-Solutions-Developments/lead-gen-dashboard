@@ -16,6 +16,7 @@ import {
   Sparkles,
   Square,
   Trash2,
+  Upload,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -41,6 +42,7 @@ import {
   type DeleteBlockedDetail,
   type CampaignInfo,
   type CampaignListItem,
+  type CampaignListParams,
   type LeadItem,
   type CampaignContentSummaryResponse,
 } from "@/lib/apiRouter";
@@ -54,6 +56,8 @@ import {
   buildCampaignDetailHref,
   CAMPAIGN_PAGE_QUERY_PARAM,
   CAMPAIGN_SELECTED_QUERY_PARAM,
+  ROUNDTABLE_PATH,
+  ROUNDTABLE_UPLOAD_HREF,
   didCampaignFiltersChange,
   parseCampaignPageParam,
   type CampaignFilterSnapshot,
@@ -319,7 +323,7 @@ type CampaignDialogTarget = {
   mode: "stop" | "delete";
 };
 
-function SuperAdminCampaignsPage() {
+function CampaignListPage({ isRoundtable }: { isRoundtable: boolean }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -361,6 +365,7 @@ function SuperAdminCampaignsPage() {
   >({});
   const { persona } = usePersona();
   const { isSuperAdmin, session } = useAuth();
+  const canGenerateContent = isSuperAdmin && !isRoundtable;
   const filterPanelRef = useRef<HTMLDivElement | null>(null);
   const categoryListRef = useRef<HTMLDivElement | null>(null);
   const listViewportRef = useRef<HTMLDivElement | null>(null);
@@ -380,13 +385,14 @@ function SuperAdminCampaignsPage() {
     );
   }, [items, contentGenerationByCampaign]);
   const cacheScope = JSON.stringify([persona, session?.user.id, session?.user.role, session?.accessToken]);
-  const pageParams = useMemo(() => ({
+  const pageParams = useMemo<CampaignListParams>(() => ({
     status: "all", limit: itemsPerPage, offset: (currentPage - 1) * itemsPerPage,
+    campaignKind: persona === "sales" ? (isRoundtable ? "roundtable" : "standard") : undefined,
     ...buildCampaignFilterParams(appliedFilters),
     categories: appliedFilters.categories,
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     includeCategories: true,
-  }), [currentPage, itemsPerPage, appliedFilters]);
+  }), [currentPage, itemsPerPage, appliedFilters, isRoundtable, persona]);
   const queryKey = JSON.stringify([cacheScope, pageParams]);
   const currentQueryRef = useRef({ cacheScope, pageParams, queryKey, persona });
   useEffect(() => {
@@ -628,7 +634,7 @@ function SuperAdminCampaignsPage() {
   const visibleItems = useMemo(() => loadedQueryKey === queryKey ? items : [], [loadedQueryKey, queryKey, items]);
 
   useEffect(() => {
-    if (items.length === 0) return;
+    if (!canGenerateContent || items.length === 0) return;
     setContentGenerationByCampaign((prev) => {
       let changed = false;
       const next = { ...prev };
@@ -659,7 +665,7 @@ function SuperAdminCampaignsPage() {
       }
       return changed ? next : prev;
     });
-  }, [contentSummaryByCampaign, items]);
+  }, [canGenerateContent, contentSummaryByCampaign, items]);
 
   const rangeStart = totalItems === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1;
   const rangeEnd = Math.min((currentPage - 1) * itemsPerPage + visibleItems.length, totalItems);
@@ -741,7 +747,7 @@ function SuperAdminCampaignsPage() {
   }, [loading, metadataLoading, visibleItems, campaignInfoById]);
 
   useEffect(() => {
-    if (loading || visibleItems.length === 0) return;
+    if (!canGenerateContent || loading || visibleItems.length === 0) return;
 
     const ids = visibleItems.map((campaign) => campaign.id);
     let cancelled = false;
@@ -805,7 +811,7 @@ function SuperAdminCampaignsPage() {
     return () => {
       cancelled = true;
     };
-  }, [loading, visibleItems]);
+  }, [canGenerateContent, loading, visibleItems]);
 
   const closeDialog = () => {
     if (isStopping || isDeleting || isForceDeleting) return;
@@ -882,7 +888,7 @@ function SuperAdminCampaignsPage() {
   );
 
   useEffect(() => {
-    if (loading || visibleItems.length === 0) return;
+    if (!canGenerateContent || loading || visibleItems.length === 0) return;
 
     const activeIds = visibleItems
       .filter((campaign) => {
@@ -914,7 +920,7 @@ function SuperAdminCampaignsPage() {
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [contentGenerationByCampaign, loading, loadCampaignContentSummary, visibleItems]);
+  }, [canGenerateContent, contentGenerationByCampaign, loading, loadCampaignContentSummary, visibleItems]);
 
   const runCampaignContentGenerationQueue = async (
     campaignId: string,
@@ -1023,7 +1029,7 @@ function SuperAdminCampaignsPage() {
     options?: { force?: boolean }
   ) => {
     event?.preventDefault();
-    if (!isSuperAdmin) return;
+    if (!canGenerateContent) return;
     if (!options?.force && contentGenerationByCampaign[campaign.id]) return;
 
     setCampaignContentGenerationState(campaign.id, {
@@ -1112,7 +1118,7 @@ function SuperAdminCampaignsPage() {
 
   const handleStopCampaignContentGeneration = async (campaignId: string, event?: React.MouseEvent) => {
     event?.preventDefault();
-    if (!isSuperAdmin) return;
+    if (!canGenerateContent) return;
     const campaign = items.find((item) => item.id === campaignId);
     const state =
       contentGenerationByCampaign[campaignId] ||
@@ -1148,7 +1154,7 @@ function SuperAdminCampaignsPage() {
 
   const handleContinueCampaignContentGeneration = async (campaignId: string, event?: React.MouseEvent) => {
     event?.preventDefault();
-    if (!isSuperAdmin) return;
+    if (!canGenerateContent) return;
     const campaign = items.find((item) => item.id === campaignId);
     const state =
       contentGenerationByCampaign[campaignId] ||
@@ -1282,7 +1288,10 @@ function SuperAdminCampaignsPage() {
 
   return (
     <div className="font-sans flex h-[calc(100dvh-3rem)] min-h-0 flex-col overflow-hidden bg-transparent p-1">
-      <CampaignPageHeader title="Campaigns" description="Manage and track your lead generation workflows">
+      <CampaignPageHeader
+        title={isRoundtable ? "Roundtable" : "Campaigns"}
+        description={isRoundtable ? "Manage and track roundtable outreach" : "Manage and track your lead generation workflows"}
+      >
         <div className="flex items-center gap-3">
           <div ref={filterPanelRef} className="relative">
             <Button
@@ -1467,12 +1476,12 @@ function SuperAdminCampaignsPage() {
           </div>
 
           {isSuperAdmin ? (
-            <Link href="/campaigns/new">
-              <Button className="btn-sidebar-noise h-10">
-                <Plus className="h-4 w-4" />
-                New Campaign
-              </Button>
-            </Link>
+            <Button asChild className="btn-sidebar-noise h-10">
+              <Link href={isRoundtable ? ROUNDTABLE_UPLOAD_HREF : "/campaigns/new"}>
+                {isRoundtable ? <Upload className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+                {isRoundtable ? "Upload Campaign" : "New Campaign"}
+              </Link>
+            </Button>
           ) : null}
         </div>
       </CampaignPageHeader>
@@ -1518,6 +1527,7 @@ function SuperAdminCampaignsPage() {
                 const creatorText = creatorName
                   ? `${isManualUploadCampaign(campaign) ? "Uploaded" : "Created"} by ${creatorName}`
                   : "Creator not recorded";
+                const detailHref = buildCampaignDetailHref(campaign.id, currentPage, isRoundtable ? "roundtable" : undefined);
                 const contentGenerationState =
                   contentGenerationByCampaign[campaign.id] ||
                   stateFromContentGenerationJob(campaign.contentGenerationJob);
@@ -1552,7 +1562,7 @@ function SuperAdminCampaignsPage() {
                   hasConfirmedContentSummary &&
                   (contentSummaryTotal === 0 || emptyContentCount === 0);
                 const canShowIdleContentAction =
-                  isSuperAdmin &&
+                  canGenerateContent &&
                   !isRunningContent &&
                   !isContentPaused &&
                   !allDraftsFilled;
@@ -1611,7 +1621,7 @@ function SuperAdminCampaignsPage() {
 
                         </div>
 
-                        <Link href={buildCampaignDetailHref(campaign.id, currentPage)} className="block">
+                        <Link href={detailHref} className="block">
                           <h3 className="truncate text-base font-semibold text-zinc-900 transition-colors hover:text-blue-700">
                             {campaign.name}
                           </h3>
@@ -1687,7 +1697,7 @@ function SuperAdminCampaignsPage() {
                             </Button>
                           ) : null}
 
-                          {isSuperAdmin && isRunningContent ? (
+                          {canGenerateContent && isRunningContent ? (
                             <Button
                               type="button"
                               onClick={(e) => void handleStopCampaignContentGeneration(campaign.id, e)}
@@ -1713,7 +1723,7 @@ function SuperAdminCampaignsPage() {
                                 </span>
                               ) : null}
                             </Button>
-                          ) : isSuperAdmin && isContentPaused ? (
+                          ) : canGenerateContent && isContentPaused ? (
                             <Button
                               type="button"
                               onClick={(e) => void handleContinueCampaignContentGeneration(campaign.id, e)}
@@ -1772,7 +1782,7 @@ function SuperAdminCampaignsPage() {
                             </Button>
                           ) : null}
 
-                          <Link href={buildCampaignDetailHref(campaign.id, currentPage)}>
+                          <Link href={detailHref}>
                             <Button
                               className="h-9 rounded-md border border-zinc-300/80 bg-white/82 px-3.5 text-xs font-semibold text-zinc-700 shadow-[0_8px_14px_-12px_rgba(2,10,27,0.42),inset_0_1px_0_rgba(255,255,255,0.95)] hover:border-zinc-300 hover:bg-white hover:text-zinc-900"
                             >
@@ -1870,7 +1880,7 @@ function SuperAdminCampaignsPage() {
           invalidateCampaignPages();
           setReuseTarget(null);
           toast.success(`Created a new campaign with ${count} leads.`);
-          router.push(buildCampaignDetailHref(id, 1));
+          router.push(buildCampaignDetailHref(id, 1, isRoundtable ? "roundtable" : undefined));
         }} />}
 
       <CampaignActionDialog
@@ -1889,6 +1899,7 @@ function SuperAdminCampaignsPage() {
 }
 
 export default function CampaignsPage() {
+  const isRoundtable = usePathname() === ROUNDTABLE_PATH;
   const { isSuperAdmin } = useAuth();
-  return isSuperAdmin ? <SuperAdminCampaignsPage /> : <NormalUserEventsPage />;
+  return isSuperAdmin || isRoundtable ? <CampaignListPage isRoundtable={isRoundtable} /> : <NormalUserEventsPage />;
 }

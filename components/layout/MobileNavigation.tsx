@@ -6,12 +6,27 @@ import { useEffect, useId, useRef, useState, type ComponentType, type ReactNode 
 import { LogOut, Menu, UserRound, X } from "lucide-react";
 import { SupernizoWordmark } from "@/components/brand/SupernizoWordmark";
 
-type MobileNavigationItem = {
+type MobileNavigationLink = {
   name: string;
   href: string;
   icon: ComponentType<{ className?: string }>;
   isActive: boolean;
 };
+
+type MobileNavigationItem = MobileNavigationLink & { children?: MobileNavigationLink[] };
+
+function MobileNavLink({ name, href, icon: Icon, isActive }: MobileNavigationLink) {
+  return (
+    <Link
+      href={href}
+      aria-current={isActive ? "page" : undefined}
+      className={`flex min-h-11 items-center gap-3 rounded-xl px-3 py-3 text-sm leading-5 transition-colors focus-visible:outline-2 focus-visible:outline-white ${isActive ? "bg-white font-semibold text-blue-900 shadow-sm" : "text-white/90 hover:bg-white/10"}`}
+    >
+      <Icon className="size-5 shrink-0" />
+      <span className="min-w-0 break-words">{name}</span>
+    </Link>
+  );
+}
 
 /** Shared phone/tablet navigation; the native dialog manages focus and Escape. */
 export function MobileNavigation({ title, items, accountHref, accountLabel, onSignOut, children }: {
@@ -95,14 +110,22 @@ export function MobileNavigation({ title, items, accountHref, accountLabel, onSi
           if ((event.target as HTMLElement).closest("a, button")) close();
         }}>
           <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/60">Navigation</p>
-          <div className="space-y-1">
-            {items.map(({ name, href, icon: Icon, isActive }) => (
-              <Link key={href} href={href} aria-current={isActive ? "page" : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-3 py-3 text-sm leading-5 transition-colors focus-visible:outline-2 focus-visible:outline-white ${isActive ? "bg-white font-semibold text-blue-900 shadow-sm" : "text-white/90 hover:bg-white/10"}`}>
-                <Icon className="size-5 shrink-0" />
-                <span className="min-w-0 break-words">{name}</span>
-              </Link>
+          <ul className="space-y-1">
+            {items.map(({ children: subitems, ...item }) => (
+              <li key={item.href}>
+                <MobileNavLink {...item} />
+                {subitems?.length ? (
+                  <ul className="ml-5 mt-1 space-y-1 border-l border-white/20 pl-3">
+                    {subitems.map((child) => (
+                      <li key={child.href}>
+                        <MobileNavLink {...child} />
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </li>
             ))}
-          </div>
+          </ul>
           {children}
         </nav>
 

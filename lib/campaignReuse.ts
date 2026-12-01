@@ -22,7 +22,9 @@ export async function getCampaignReuseOptions(id: string, persona: Persona) {
 }
 
 export async function reuseCampaign(id: string, persona: Persona, payload: {
-  eventRegistryId: string; category?: string; requestId: string;
+  eventRegistryId?: string;
+  category?: string;
+  requestId: string;
 }) {
   const { data } = await apiClient.post<{ id: string; reusedLeads: number }>(
     `${campaignPath(id, persona)}/reuse`, payload,
