@@ -1286,7 +1286,7 @@ function SuperAdminCampaignsPage() {
 
   return (
     <div className="font-sans flex h-[calc(100dvh-3rem)] min-h-0 flex-col overflow-hidden bg-transparent p-1">
-      <CampaignPageHeader title={playground ? "Playground" : "Campaigns"} description={playground ? "Warm up mailboxes with isolated, paced email campaigns" : "Manage and track your lead generation workflows"}>
+      <CampaignPageHeader title={playground ? "Playground" : "Campaigns"} description={playground ? "Manage and track your Playground campaigns" : "Manage and track your lead generation workflows"}>
         <div className="flex items-center gap-3">
           <div ref={filterPanelRef} className="relative">
             <Button

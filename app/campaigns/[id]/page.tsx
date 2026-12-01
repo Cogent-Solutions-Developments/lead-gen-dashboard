@@ -1,7 +1,6 @@
 "use client";
 
 import { playgroundHref } from "@/lib/playgroundScope";
-import { PlaygroundCampaignControls } from "@/components/playground/PlaygroundCampaignControls";
 import { EmailSequenceTemplateEditor } from "@/components/campaigns/EmailSequenceTemplateEditor";
 
 import { LeadSheetPanel, LeadSheetFilterButtons, leadSheetToolbarClassName } from "@/components/leads/LeadSheetPresentation";
@@ -5632,6 +5631,5 @@ function NormalUserCampaignDetailRedirect() {
 
 export default function CampaignDetailPage() {
   const { isSuperAdmin } = useAuth();
-  const playground = usePathname().startsWith("/playground");
-  return isSuperAdmin ? <>{playground ? <PlaygroundCampaignControls /> : null}<SuperAdminCampaignDetailPage /></> : <NormalUserCampaignDetailRedirect />;
+  return isSuperAdmin ? <SuperAdminCampaignDetailPage /> : <NormalUserCampaignDetailRedirect />;
 }

@@ -675,7 +675,6 @@ export type ListDepartmentMailWebhooksResponse = {
 };
 
 export type CreateDepartmentMailWebhookRequest = {
-  senderKey?: string;
   department: MailWebhookDepartment;
   name: string;
   webhookUrl: string;
@@ -2536,7 +2535,6 @@ export async function createDepartmentMailWebhook(
     {
       department: payload.department,
       name: payload.name.trim(),
-      senderKey: payload.senderKey,
       webhookUrl: payload.webhookUrl.trim(),
       isActive: payload.isActive,
     }

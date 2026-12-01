@@ -134,7 +134,6 @@ function RenameWebhookDialog({
 
 export function OutreachMailWebhookSettings({ onBack, initialDepartment = "sales", playground = false }: { playground?: boolean; onBack: () => void; initialDepartment?: MailWebhookDepartment }) {
   const defaults = useMemo(() => playground ? DEFAULT_DEPARTMENTS.filter(group => group.value !== "status-outreach") : DEFAULT_DEPARTMENTS, [playground]);
-  const [senderKey, setSenderKey] = useState("");
   const [departments, setDepartments] = useState(defaults);
   const [webhooks, setWebhooks] = useState<DepartmentMailWebhook[]>([]);
   const [selectedDepartment, setSelectedDepartment] = useState<MailWebhookDepartment>(initialDepartment);
@@ -205,7 +204,7 @@ export function OutreachMailWebhookSettings({ onBack, initialDepartment = "sales
     }
     try {
       setCreating(true);
-      await createDepartmentMailWebhook({ senderKey: playground ? senderKey.trim().toLowerCase() : undefined, department: selectedDepartment, name: normalizedName, webhookUrl: normalizedUrl, isActive: newWebhookActive });
+      await createDepartmentMailWebhook({ department: selectedDepartment, name: normalizedName, webhookUrl: normalizedUrl, isActive: newWebhookActive });
       setWebhookUrl("");
       setNameCustomized(false);
       setNewWebhookActive(true);
@@ -316,7 +315,6 @@ export function OutreachMailWebhookSettings({ onBack, initialDepartment = "sales
             <div><h3 className="font-semibold text-slate-900">Add {selectedSummary.label} webhook</h3><p className="text-sm text-slate-500">Enter the full URL once. Saved webhooks are masked after creation.</p></div>
             {selectedSummary.activeWebhookCount > 1 ? <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-100 px-2.5 py-1 text-xs font-medium text-blue-700"><RotateCw className="h-3.5 w-3.5" />Sequential rotation enabled</span> : null}
           </div>
-              {playground ? <label className="mb-4 block max-w-md text-sm font-medium text-slate-700">Sender mailbox key<Input form="mail-webhook-create" value={senderKey} onChange={event => setSenderKey(event.target.value)} required minLength={3} maxLength={120} placeholder="new-mailbox@example.com" /><span className="text-xs text-slate-500">Use the same key for every webhook sending from this mailbox.</span></label> : null}
           <form id="mail-webhook-create" className="grid gap-3 lg:grid-cols-[minmax(0,0.65fr)_minmax(0,1.35fr)_auto_auto] lg:gap-y-1" onSubmit={handleCreate}>
             <div className="grid min-w-0 gap-1 lg:row-span-3 lg:grid-rows-subgrid">
               <label className="block text-sm font-medium text-slate-700" htmlFor="mail-webhook-name">Webhook name</label>

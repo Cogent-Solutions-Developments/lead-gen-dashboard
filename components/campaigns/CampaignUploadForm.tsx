@@ -75,7 +75,7 @@ function getDisplayName(user: ReturnType<typeof useAuth>["user"]) {
   return values.find((value) => !rolePlaceholders.has(value.toLowerCase())) || "there";
 }
 
-export default function CampaignUploadForm({ playground = false, onUploaded, onBusyChange }: { playground?: boolean; onUploaded?: (id: string) => void; onBusyChange?: (busy: boolean) => void }) {
+export default function CampaignUploadForm({ playground = false, onUploaded, onBusyChange, onClose }: { playground?: boolean; onUploaded?: (id: string) => void; onBusyChange?: (busy: boolean) => void; onClose?: () => void }) {
   const requestId = useRef(crypto.randomUUID());
   const submitting = useRef(false);
   const { persona } = usePersona();
@@ -235,8 +235,9 @@ export default function CampaignUploadForm({ playground = false, onUploaded, onB
   };
 
   return (
-    <div className="flex h-[calc(100dvh-3rem)] min-h-0 flex-col overflow-hidden bg-transparent p-1 font-sans">
-      <header className="shrink-0 border-b border-zinc-300 pb-8">
+    <div className={playground ? "flex flex-col bg-transparent p-1 font-sans xl:min-h-[576px]" : "flex h-[calc(100dvh-3rem)] min-h-0 flex-col overflow-hidden bg-transparent p-1 font-sans"}>
+      <header className={`relative shrink-0 border-b border-zinc-300 ${playground ? "pb-4" : "pb-8"}`}>
+        {playground && onClose ? <button type="button" onClick={onClose} disabled={isSubmitting} aria-label="Close upload dialog" className="absolute right-0 top-0 inline-flex h-6 w-6 items-center justify-center rounded text-zinc-500 hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:opacity-50"><X className="h-4 w-4" aria-hidden="true" /></button> : null}
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <Link
@@ -248,12 +249,12 @@ export default function CampaignUploadForm({ playground = false, onUploaded, onB
             </Link>
 
             <div className="mt-6">
-              <h1 className="text-3xl font-light leading-[1.12] tracking-[-0.025em] text-zinc-950 sm:text-4xl 2xl:text-5xl">
+              <h1 id="campaign-upload-title" className="text-3xl font-light leading-[1.12] tracking-[-0.025em] text-zinc-950 sm:text-4xl 2xl:text-5xl">
                 {pageTitle}
               </h1>
-              <p className="mt-3 max-w-2xl text-base font-light leading-relaxed text-zinc-500 sm:text-lg">
+              {!playground ? <p className="mt-3 max-w-2xl text-base font-light leading-relaxed text-zinc-500 sm:text-lg">
                 {playground ? "Upload a small lead sheet for an isolated email warm-up campaign." : "Onboard your latest event intelligence and synchronize lead data with our database."}
-              </p>
+              </p> : null}
             </div>
           </div>
 
@@ -281,20 +282,20 @@ export default function CampaignUploadForm({ playground = false, onUploaded, onB
       <form
         id="upload-campaign-form"
         onSubmit={handleSubmit}
-        aria-labelledby="campaign-upload-form-heading"
-        className="mt-7 min-h-0 flex-1 overflow-y-auto pr-2 scrollbar-hide"
+        aria-labelledby={playground ? "campaign-upload-title" : "campaign-upload-form-heading"}
+        className={playground ? "mt-5 xl:flex xl:flex-1" : "mt-7 min-h-0 flex-1 overflow-y-auto pr-2 scrollbar-hide"}
       >
         <section className="flex min-h-full w-full flex-col pb-2">
-          <div className="space-y-2">
+          {!playground ? <div className="space-y-2">
             <h2 id="campaign-upload-form-heading" className="text-3xl font-light tracking-tight text-zinc-950">
               Upload campaign data
             </h2>
             <p className="max-w-3xl text-base font-light leading-relaxed text-zinc-500">
               Welcome back, {firstName}. Select an active event, add lead context, and attach the lead sheet in one upload.
             </p>
-          </div>
+          </div> : null}
 
-          <div className="mt-7 grid min-h-[30rem] flex-1 items-stretch gap-x-10 gap-y-8 xl:grid-cols-[minmax(18rem,0.85fr)_minmax(0,1.15fr)] xl:grid-rows-[auto_minmax(0,1fr)] 2xl:gap-x-16">
+          <div className={`${playground ? "grid items-stretch gap-y-4 xl:flex-1 xl:grid-rows-[auto_auto]" : "mt-7 grid min-h-[30rem] flex-1 items-stretch gap-y-8 xl:grid-rows-[auto_minmax(0,1fr)]"} gap-x-10 xl:grid-cols-[minmax(18rem,0.85fr)_minmax(0,1.15fr)] 2xl:gap-x-16`}>
             <div className="space-y-4 xl:col-start-1 xl:row-start-1">
               <p className="text-xs font-medium text-zinc-400">
                 Active event <span aria-hidden="true" className="text-red-500">*</span>
@@ -339,7 +340,7 @@ export default function CampaignUploadForm({ playground = false, onUploaded, onB
               ) : null}
             </div>
 
-            <div className="grid h-full min-h-0 gap-x-10 gap-y-8 md:grid-cols-2 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:grid-rows-[auto_minmax(0,1fr)] xl:border-l xl:border-zinc-200 xl:pl-10 2xl:pl-16">
+            <div className={`${playground ? "grid h-full min-h-0 gap-y-4 xl:grid-rows-[auto_minmax(0,1fr)]" : "grid h-full min-h-0 gap-y-8 xl:grid-rows-[auto_minmax(0,1fr)]"} gap-x-10 md:grid-cols-2 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:border-l xl:border-zinc-200 xl:pl-10 2xl:pl-16`}>
               <div className="space-y-4">
                 <label htmlFor="campaign-upload-lead-type" className="text-xs font-medium text-zinc-400">
                   Lead type <span aria-hidden="true" className="text-red-500">*</span>
@@ -372,7 +373,7 @@ export default function CampaignUploadForm({ playground = false, onUploaded, onB
                 />
               </div>
 
-              <div className="flex min-h-[15rem] flex-col space-y-4 md:col-span-2">
+              <div className={`${playground ? "flex min-h-0 flex-col space-y-3" : "flex min-h-[15rem] flex-col space-y-4"} md:col-span-2`}>
                 <label htmlFor="campaign-upload-notes" className="text-xs font-medium text-zinc-400">
                   Target ICP &amp; Context
                 </label>
@@ -381,12 +382,12 @@ export default function CampaignUploadForm({ playground = false, onUploaded, onB
                   value={notes}
                   onChange={(event) => setNotes(event.target.value)}
                   placeholder="Describe your ideal customer profile and outreach goals..."
-                  className="min-h-[15rem] w-full flex-1 resize-none rounded-[1.75rem] border border-zinc-300 bg-white/35 p-5 text-xl font-light leading-relaxed tracking-tight text-zinc-950 placeholder:text-zinc-300 transition-colors focus:border-blue-600 focus:bg-white/70 focus:outline-none"
+                  className={playground ? "h-32 w-full xl:h-auto xl:min-h-0 xl:flex-1 resize-none rounded-[1.75rem] border border-zinc-300 bg-white/35 p-5 text-xl font-light leading-relaxed tracking-tight text-zinc-950 placeholder:text-zinc-300 transition-colors focus:border-blue-600 focus:bg-white/70 focus:outline-none" : "min-h-[15rem] w-full flex-1 resize-none rounded-[1.75rem] border border-zinc-300 bg-white/35 p-5 text-xl font-light leading-relaxed tracking-tight text-zinc-950 placeholder:text-zinc-300 transition-colors focus:border-blue-600 focus:bg-white/70 focus:outline-none"}
                 />
               </div>
             </div>
 
-            <div className="flex min-h-[15rem] flex-col space-y-4 xl:col-start-1 xl:row-start-2">
+            <div className={`${playground ? "flex flex-col space-y-3 xl:self-end" : "flex min-h-[15rem] flex-col space-y-4"} xl:col-start-1 xl:row-start-2`}>
               <p className="text-xs font-medium text-zinc-400">
                 Lead sheet <span aria-hidden="true" className="text-red-500">*</span>
               </p>
@@ -399,16 +400,16 @@ export default function CampaignUploadForm({ playground = false, onUploaded, onB
               />
 
               <div
-                className={`group relative flex min-h-[15rem] w-full flex-1 items-stretch overflow-hidden rounded-[1.75rem] border border-dashed border-zinc-300 bg-white/35 transition-all hover:border-blue-400 hover:bg-blue-50/35 ${
+                className={`group relative flex ${playground ? "h-32" : "min-h-[15rem] flex-1"} w-full items-stretch overflow-hidden rounded-[1.75rem] border border-dashed border-zinc-300 bg-white/35 transition-all hover:border-blue-400 hover:bg-blue-50/35 ${
                   leadSheet ? "border-blue-300 bg-blue-50/45" : ""
                 }`}
               >
                 <button
                   type="button"
                   onClick={handlePickLeadSheet}
-                  className="flex min-h-[12rem] min-w-0 flex-1 flex-col items-center justify-center gap-4 p-8 text-center"
+                  className={`flex min-w-0 flex-1 flex-col items-center justify-center text-center ${playground ? "gap-2 p-3" : "min-h-[12rem] gap-4 p-8"}`}
                 >
-                  <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border border-zinc-300 bg-white text-zinc-400 shadow-sm transition-all group-hover:border-blue-600 group-hover:bg-blue-600 group-hover:text-white">
+                  <span className={`flex ${playground ? "h-10 w-10" : "h-16 w-16"} shrink-0 items-center justify-center rounded-full border border-zinc-300 bg-white text-zinc-400 shadow-sm transition-all group-hover:border-blue-600 group-hover:bg-blue-600 group-hover:text-white`}>
                     <UploadCloud className="h-6 w-6" />
                   </span>
                   <span className="min-w-0 max-w-full">
