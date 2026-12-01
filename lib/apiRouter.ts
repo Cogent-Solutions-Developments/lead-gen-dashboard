@@ -612,17 +612,17 @@ export const startOutreach: typeof sales.startOutreach = (...args) =>
 export const exportCampaignCsvUrl: typeof sales.exportCampaignCsvUrl = (...args) =>
   pickModule().exportCampaignCsvUrl(...args);
 
-export const stopCampaign: typeof sales.stopCampaign = (...args) =>
-  pickModule().stopCampaign(...args);
+export const stopCampaign = (id: string, persona?: Persona) =>
+  pickModule(persona).stopCampaign(id);
 
 export const cancelCampaignContentGenerationJob: typeof sales.cancelCampaignContentGenerationJob = (...args) =>
   pickModule().cancelCampaignContentGenerationJob(...args);
 
-export const deleteCampaign: typeof sales.deleteCampaign = (...args) =>
-  pickModule().deleteCampaign(...args);
+export const deleteCampaign = (id: string, persona?: Persona) =>
+  pickModule(persona).deleteCampaign(id);
 
-export const forceDeleteCampaign: typeof sales.forceDeleteCampaign = (...args) =>
-  pickModule().forceDeleteCampaign(...args);
+export const forceDeleteCampaign = (id: string, persona?: Persona) =>
+  pickModule(persona).forceDeleteCampaign(id);
 
 export const sendAllCampaignLeads: typeof sales.sendAllCampaignLeads = (...args) =>
   pickModule().sendAllCampaignLeads(...args);

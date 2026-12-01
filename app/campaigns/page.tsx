@@ -48,6 +48,7 @@ import {
 } from "@/lib/apiRouter";
 import { usePersona } from "@/hooks/usePersona";
 import { useAuth } from "@/hooks/useAuth";
+import type { Persona } from "@/lib/persona";
 import { ReuseCampaignDialog } from "@/components/campaigns/ReuseCampaignDialog";
 import { CampaignEventFilters, type CampaignEventFilterValues } from "@/components/campaigns/CampaignEventFilters";
 import { CampaignActionDialog } from "@/components/campaigns/CampaignActionDialog";
@@ -321,6 +322,7 @@ type CampaignDialogTarget = {
   id: string;
   name: string;
   mode: "stop" | "delete";
+  persona: Persona;
 };
 
 function CampaignListPage({ isRoundtable }: { isRoundtable: boolean }) {
@@ -363,9 +365,10 @@ function CampaignListPage({ isRoundtable }: { isRoundtable: boolean }) {
   const [contentSummaryByCampaign, setContentSummaryByCampaign] = useState<
     Record<string, CampaignContentSummary>
   >({});
-  const { persona } = usePersona();
+  const { persona: activePersona } = usePersona();
+  const persona = isRoundtable ? "sales" : activePersona;
   const { isSuperAdmin, session } = useAuth();
-  const canGenerateContent = isSuperAdmin && (!isRoundtable || persona === "sales");
+  const canGenerateContent = isSuperAdmin && (!isRoundtable || activePersona === "sales");
   const canCloneCampaigns = isSuperAdmin && !isRoundtable;
   const filterPanelRef = useRef<HTMLDivElement | null>(null);
   const categoryListRef = useRef<HTMLDivElement | null>(null);
@@ -829,7 +832,7 @@ function CampaignListPage({ isRoundtable }: { isRoundtable: boolean }) {
     event?.preventDefault();
     if (!isSuperAdmin) return;
     setDeleteBlockedDetail(null);
-    setDialogTarget({ id, name: campaignName, mode });
+    setDialogTarget({ id, name: campaignName, mode, persona });
   };
 
   const clearCampaignContentGeneration = (campaignId: string) => {
@@ -1199,13 +1202,13 @@ function CampaignListPage({ isRoundtable }: { isRoundtable: boolean }) {
 
   const handleStopConfirm = async () => {
     if (!isSuperAdmin || !dialogTarget || dialogTarget.mode !== "stop" || isStopping) return;
-    const campaignId = dialogTarget.id;
+    const { id: campaignId, persona: campaignPersona } = dialogTarget;
 
     setIsStopping(true);
     setItems((prev) => prev.map((c) => (c.id === campaignId ? { ...c, status: "cancelled" } : c)));
 
     try {
-      const res = await stopCampaign(campaignId);
+      const res = await stopCampaign(campaignId, campaignPersona);
       toast.success("Stop requested", { description: res.message || "Campaign stopping..." });
       setDialogTarget(null);
       setDeleteBlockedDetail(null);
@@ -1220,12 +1223,12 @@ function CampaignListPage({ isRoundtable }: { isRoundtable: boolean }) {
 
   const handleDeleteConfirm = async () => {
     if (!isSuperAdmin || !dialogTarget || dialogTarget.mode !== "delete" || isDeleting) return;
-    const campaignId = dialogTarget.id;
+    const { id: campaignId, persona: campaignPersona } = dialogTarget;
 
     setIsDeleting(true);
 
     try {
-      const result = await deleteCampaign(campaignId);
+      const result = await deleteCampaign(campaignId, campaignPersona);
 
       if (!result.ok) {
         setDeleteBlockedDetail(result.detail);
@@ -1235,17 +1238,8 @@ function CampaignListPage({ isRoundtable }: { isRoundtable: boolean }) {
         return;
       }
 
-      setItems((prev) => prev.filter((campaign) => campaign.id !== campaignId));
-      setCampaignInfoById((prev) => {
-        const next = { ...prev };
-        delete next[campaignId];
-        return next;
-      });
-      setDialogTarget(null);
-      setDeleteBlockedDetail(null);
+      finishCampaignDeletion(campaignId);
       toast.success("Campaign deleted", { description: result.data.message });
-      invalidateCampaignPages();
-      void fetchData();
     } catch (err: unknown) {
       toast.error("Delete failed", { description: getErrorMessage(err) });
     } finally {
@@ -1255,27 +1249,33 @@ function CampaignListPage({ isRoundtable }: { isRoundtable: boolean }) {
 
   const handleForceDeleteConfirm = async () => {
     if (!isSuperAdmin || !dialogTarget || dialogTarget.mode !== "delete" || !deleteBlockedDetail || isForceDeleting) return;
-    const campaignId = dialogTarget.id;
+    const { id: campaignId, persona: campaignPersona } = dialogTarget;
 
     setIsForceDeleting(true);
 
     try {
-      const result = await forceDeleteCampaign(campaignId);
-      setItems((prev) => prev.filter((campaign) => campaign.id !== campaignId));
-      setCampaignInfoById((prev) => {
-        const next = { ...prev };
-        delete next[campaignId];
-        return next;
-      });
-      setDialogTarget(null);
-      setDeleteBlockedDetail(null);
+      const result = await forceDeleteCampaign(campaignId, campaignPersona);
+      finishCampaignDeletion(campaignId);
       toast.success("Campaign force deleted", { description: result.message });
-      void fetchData();
     } catch (err: unknown) {
       toast.error("Force delete failed", { description: getErrorMessage(err) });
     } finally {
       setIsForceDeleting(false);
     }
+  };
+
+  const finishCampaignDeletion = (campaignId: string) => {
+    setItems((prev) => prev.filter((campaign) => campaign.id !== campaignId));
+    campaignInfoCacheRef.current.delete(campaignId);
+    setCampaignInfoById((prev) => {
+      const next = { ...prev };
+      delete next[campaignId];
+      return next;
+    });
+    setDialogTarget(null);
+    setDeleteBlockedDetail(null);
+    invalidateCampaignPages();
+    void fetchData();
   };
 
   const isStopAllowed = (campaign: CampaignListItem) => {
