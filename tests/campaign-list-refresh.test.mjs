@@ -8,13 +8,21 @@ import * as campaignPageCache from "../lib/campaignPageCache.ts";
 const pagePath = new URL("../app/campaigns/page.tsx", import.meta.url);
 const source = ts.createSourceFile("page.tsx", readFileSync(pagePath, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 let fetchInitializer;
-function findFetch(node) {
-  if (ts.isVariableDeclaration(node) && node.name.getText(source) === "fetchData") {
-    fetchInitializer = node.initializer.getText(source);
+const actionInitializers = new Map([
+  ["openDialog", null],
+  ["handleDeleteConfirm", null],
+  ["handleForceDeleteConfirm", null],
+  ["finishCampaignDeletion", null],
+]);
+function findInitializers(node) {
+  if (ts.isVariableDeclaration(node)) {
+    const name = node.name.getText(source);
+    if (name === "fetchData") fetchInitializer = node.initializer.getText(source);
+    if (actionInitializers.has(name)) actionInitializers.set(name, node.initializer.getText(source));
   }
-  ts.forEachChild(node, findFetch);
+  ts.forEachChild(node, findInitializers);
 }
-findFetch(source);
+findInitializers(source);
 assert.ok(fetchInitializer, "Campaign list fetch callback must exist");
 const code = ts.transpileModule(`globalThis.fetchData = ${fetchInitializer};`, {
   compilerOptions: { target: ts.ScriptTarget.ES2022 },
@@ -103,4 +111,55 @@ test("a superseded fetch cannot clear loading or publish results before its repl
   assert.equal(view.state.loading, false);
   assert.equal(view.context.fetchInProgressRef.current, false);
   assert.equal(view.state.items, page.campaigns);
+});
+
+test("force delete keeps the workspace of the campaign selected in Roundtable", async () => {
+  const target = { id: "roundtable-1", name: "Roundtable 001" };
+  const params = { campaignKind: "roundtable", limit: 5, offset: 0 };
+  await campaignPageCache.loadCampaignPage("sales:user-1", params, async () => ({ campaigns: [target], total: 1 }));
+  const calls = [];
+  const confirmations = [...actionInitializers].map(([name, value]) => {
+    assert.ok(value, `Campaign action ${name} must exist`);
+    return `globalThis.${name} = ${value};`;
+  }).join("\n");
+  const context = {
+    ...campaignPageCache,
+    persona: "sales",
+    isSuperAdmin: true,
+    isDeleting: false,
+    isForceDeleting: false,
+    items: [target],
+    campaignInfoCacheRef: { current: new Map() },
+    setDialogTarget(value) { context.dialogTarget = value; },
+    setDeleteBlockedDetail(value) { context.deleteBlockedDetail = value; },
+    setIsDeleting(value) { context.isDeleting = value; },
+    setIsForceDeleting(value) { context.isForceDeleting = value; },
+    setItems(update) { context.items = update(context.items); },
+    setCampaignInfoById() {},
+    async deleteCampaign(id, persona) {
+      calls.push(["delete", id, persona ?? context.persona]);
+      return { ok: false, detail: { blockers: [] } };
+    },
+    async forceDeleteCampaign(id, persona) {
+      calls.push(["force-delete", id, persona ?? context.persona]);
+      assert.equal(persona ?? context.persona, "sales");
+      return { message: "Campaign force deleted" };
+    },
+    fetchData() { calls.push(["refresh"]); },
+    getErrorMessage(error) { return error.message; },
+    toast: { success() {}, error(_title, { description }) { assert.fail(description); } },
+  };
+  runInNewContext(ts.transpileModule(confirmations, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022 },
+  }).outputText, context);
+
+  context.openDialog("delete", target.id, target.name);
+  await context.handleDeleteConfirm();
+  context.persona = "production";
+  await context.handleForceDeleteConfirm();
+
+  assert.deepEqual(calls, [["delete", target.id, "sales"], ["force-delete", target.id, "sales"], ["refresh"]]);
+  assert.equal(context.items.length, 0);
+  assert.equal(context.dialogTarget, null);
+  assert.equal(campaignPageCache.readCampaignPage("sales:user-1", params), undefined);
 });
