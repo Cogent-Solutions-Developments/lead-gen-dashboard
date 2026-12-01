@@ -20,9 +20,6 @@ export type PlaygroundSummary = {
   totals: PlaygroundCounts;
   departments: PlaygroundDepartment[];
 };
-export const playgroundPersonas = {
-  sales: "sales", delegate_sales: "delegate-sales", delegate: "delegates", production: "production",
-} as const;
 
 export async function getPlaygroundSummary(signal: AbortSignal): Promise<PlaygroundSummary> {
   const { data } = await apiClient.get<PlaygroundSummary>("/api/admin/playground/summary", { signal });

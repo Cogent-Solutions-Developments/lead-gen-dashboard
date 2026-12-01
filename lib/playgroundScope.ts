@@ -1,3 +1,18 @@
+export const PLAYGROUND_DEPARTMENTS = [
+  { key: "sales", slug: "sales", label: "Sales", persona: "sales", href: "/playground/sales" },
+  { key: "delegate_sales", slug: "delegate-sales", label: "Delegate Sales", persona: "delegate-sales", href: "/playground/delegate-sales" },
+  { key: "delegate", slug: "delegate", label: "Delegate", persona: "delegates", href: "/playground/delegate" },
+  { key: "production", slug: "production", label: "Production", persona: "production", href: "/playground/production" },
+] as const;
+
+export function getPlaygroundDepartment(pathname: string) {
+  return PLAYGROUND_DEPARTMENTS.find(department => pathname === department.href || pathname.startsWith(department.href + "/"));
+}
+
+export function playgroundDepartmentHref(key: string): string {
+  return PLAYGROUND_DEPARTMENTS.find(department => department.key === key)?.href ?? "/playground";
+}
+
 export function playgroundApiUrl(url: string, pathname: string, search = ""): string {
   if (/^https?:\/\//.test(url)) {
     const parsed = new URL(url);
@@ -14,6 +29,11 @@ export function playgroundApiUrl(url: string, pathname: string, search = ""): st
 
 export function playgroundHref(href: string): string {
   if (typeof window !== "undefined" && window.location.pathname.startsWith("/playground")) {
+    const department = getPlaygroundDepartment(window.location.pathname);
+    if (department) {
+      return href.replace(/^\/campaigns(?=\/)/, department.href + "/campaigns")
+        .replace(/^\/campaigns(?=\?|$)/, department.href);
+    }
     return href.replace(/^\/campaigns(?=\/|\?|$)/, "/playground/campaigns");
   }
   return href;

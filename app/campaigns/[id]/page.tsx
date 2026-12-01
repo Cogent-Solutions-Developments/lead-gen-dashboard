@@ -1,6 +1,6 @@
 "use client";
 
-import { playgroundHref } from "@/lib/playgroundScope";
+import { getPlaygroundDepartment, playgroundHref } from "@/lib/playgroundScope";
 import { EmailSequenceTemplateEditor } from "@/components/campaigns/EmailSequenceTemplateEditor";
 
 import { LeadSheetPanel, LeadSheetFilterButtons, leadSheetToolbarClassName } from "@/components/leads/LeadSheetPresentation";
@@ -1375,12 +1375,14 @@ async function deleteLeadAttachment(
 }
 
 function SuperAdminCampaignDetailPage() {
-  const playground = usePathname().startsWith("/playground");
+  const pathname = usePathname();
+  const playground = pathname.startsWith("/playground");
   const whatsappEnabled = useWhatsAppOutreach();
   const whatsappOutreachEnabled = !playground && whatsappEnabled;
   const params = useParams<{ id: string }>();
   const campaignId = params.id;
-  const { persona } = usePersona();
+  const { persona: storedPersona } = usePersona();
+  const persona = getPlaygroundDepartment(pathname)?.persona ?? storedPersona;
   const { isSuperAdmin } = useAuth();
   const canManageLeadActions = isSuperAdmin;
   const api = useMemo(() => getApiKeyClient(persona), [persona]);

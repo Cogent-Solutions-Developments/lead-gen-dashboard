@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
@@ -16,6 +16,7 @@ import { apiClient } from "@/lib/apiClient";
 import type { UploadCampaignResponse } from "@/lib/api";
 import { createCampaignFromUpload } from "@/lib/apiRouter";
 import { persistCampaignUploadSummary } from "@/lib/campaignUploadSummary";
+import { getPlaygroundDepartment, playgroundHref } from "@/lib/playgroundScope";
 import { usePersona } from "@/hooks/usePersona";
 import { useAuth } from "@/hooks/useAuth";
 import { getCachedAuthUserDisplayName, listActiveEventRegistry, listAdminEvents, type AdminEventItem } from "@/lib/auth";
@@ -78,7 +79,9 @@ function getDisplayName(user: ReturnType<typeof useAuth>["user"]) {
 export default function CampaignUploadForm({ playground = false, onUploaded, onBusyChange, onClose }: { playground?: boolean; onUploaded?: (id: string) => void; onBusyChange?: (busy: boolean) => void; onClose?: () => void }) {
   const requestId = useRef(crypto.randomUUID());
   const submitting = useRef(false);
-  const { persona } = usePersona();
+  const { persona: storedPersona } = usePersona();
+  const pathname = usePathname();
+  const persona = getPlaygroundDepartment(pathname)?.persona ?? storedPersona;
   const router = useRouter();
   const { isSuperAdmin, user } = useAuth();
   const leadSheetInputRef = useRef<HTMLInputElement | null>(null);
@@ -241,7 +244,7 @@ export default function CampaignUploadForm({ playground = false, onUploaded, onB
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <Link
-              href={playground ? "/playground/campaigns" : "/dashboard"}
+              href={playground ? playgroundHref("/campaigns") : "/dashboard"}
               className="inline-flex items-center text-xs font-medium text-zinc-400 transition-colors hover:text-zinc-950"
             >
               <ArrowLeft className="mr-2 h-3 w-3" />
