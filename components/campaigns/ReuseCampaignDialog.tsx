@@ -4,12 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { Loader2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { CampaignListItem } from "@/lib/api";
 import { getCampaignReuseOptions, reuseCampaign, type CampaignReuseOptions } from "@/lib/campaignReuse";
 import type { Persona } from "@/lib/persona";
 
-export function ReuseCampaignDialog({ campaign, persona, onClose, onCreated }: {
-  campaign: Pick<CampaignListItem, "id" | "campaignKind">;
+export function ReuseCampaignDialog({ campaignId, persona, onClose, onCreated }: {
+  campaignId: string;
   persona: Persona;
   onClose: () => void;
   onCreated: (id: string, count: number) => void;
@@ -23,7 +22,6 @@ export function ReuseCampaignDialog({ campaign, persona, onClose, onCreated }: {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const isRoundtable = campaign.campaignKind === "roundtable";
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -33,7 +31,7 @@ export function ReuseCampaignDialog({ campaign, persona, onClose, onCreated }: {
 
   useEffect(() => {
     let cancelled = false;
-    getCampaignReuseOptions(campaign.id, persona).then(data => {
+    getCampaignReuseOptions(campaignId, persona).then(data => {
       if (cancelled) return;
       setOptions(data);
       setEventId(data.suggestedEventId || "");
@@ -43,10 +41,10 @@ export function ReuseCampaignDialog({ campaign, persona, onClose, onCreated }: {
       if (!cancelled) setError(error instanceof Error ? error.message : "Unable to load campaign details.");
     });
     return () => { cancelled = true; };
-  }, [campaign.id, persona, attempt]);
+  }, [campaignId, persona, attempt]);
 
   const events = (options?.events || []).filter(event => event.isActive);
-  const canSubmit = Boolean(options?.leadCount) && (isRoundtable || Boolean(eventId));
+  const canSubmit = Boolean(options?.leadCount && eventId);
 
   return <dialog ref={dialogRef} aria-labelledby="reuse-campaign-title"
     onCancel={event => { event.preventDefault(); if (!submitting.current) onClose(); }}
@@ -58,11 +56,11 @@ export function ReuseCampaignDialog({ campaign, persona, onClose, onCreated }: {
       setBusy(true);
       setError("");
       try {
-        const key = JSON.stringify([isRoundtable ? null : eventId, category.trim()]);
+        const key = JSON.stringify([eventId, category.trim()]);
         const requestId = requests.current.get(key) || crypto.randomUUID();
         requests.current.set(key, requestId);
-        const result = await reuseCampaign(campaign.id, persona, {
-          ...(isRoundtable ? {} : { eventRegistryId: eventId }),
+        const result = await reuseCampaign(campaignId, persona, {
+          eventRegistryId: eventId,
           category: category.trim(),
           requestId,
         });
@@ -79,16 +77,14 @@ export function ReuseCampaignDialog({ campaign, persona, onClose, onCreated }: {
         <Button type="button" variant="ghost" size="sm" aria-label="Close clone campaign" disabled={busy} onClick={onClose}><X className="h-4 w-4" /></Button>
       </div>
       <fieldset disabled={busy || !options} className="mt-5 space-y-4 disabled:opacity-60">
-        {isRoundtable ? (
-          <p className="text-sm text-zinc-600">The new campaign name uses the date it is created.</p>
-        ) : <div className="space-y-2">
+        <div className="space-y-2">
           <label htmlFor="reuse-event" className="block text-sm font-medium">Event <span className="text-rose-600">*</span></label>
           <select id="reuse-event" required value={eventId} onChange={event => setEventId(event.target.value)} className="h-11 w-full rounded-md border border-zinc-300 bg-white px-3 text-sm">
             <option value="">{options ? "Select event" : error ? "Events unavailable" : "Loading events…"}</option>
             {events.map(event => <option key={event.id} value={event.id}>{[event.eventName, event.date, event.location].filter(Boolean).join(" · ")}</option>)}
           </select>
           {options && !events.length && <p className="text-sm text-amber-700">No active events available.</p>}
-        </div>}
+        </div>
         <div className="space-y-2">
           <label htmlFor="reuse-category" className="block text-sm font-medium">Category <span className="font-normal text-zinc-500">(optional)</span></label>
           <Input id="reuse-category" maxLength={120} value={category} onChange={event => setCategory(event.target.value)} placeholder={options?.category || "Enter category"} />

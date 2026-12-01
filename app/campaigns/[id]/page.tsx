@@ -1387,7 +1387,7 @@ function CampaignDetailView({ campaignId, isRoundtable }: { campaignId: string; 
 
   const [campaign, setCampaign] = useState<CampaignDetail | null>(null);
   const isRoundtableCampaign = campaign?.campaignKind === "roundtable";
-  const canGenerateContent = canManageLeadActions && !isRoundtable && !isRoundtableCampaign;
+  const canGenerateContent = canManageLeadActions && (persona === "sales" || (!isRoundtable && !isRoundtableCampaign));
   const [campaignCategory, setCampaignCategory] = useState<string>("");
   const [heyreachCampaignId, setHeyreachCampaignId] = useState("");
   const [savedHeyreachCampaignId, setSavedHeyreachCampaignId] = useState("");

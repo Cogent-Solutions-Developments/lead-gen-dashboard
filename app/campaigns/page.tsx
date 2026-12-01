@@ -365,7 +365,8 @@ function CampaignListPage({ isRoundtable }: { isRoundtable: boolean }) {
   >({});
   const { persona } = usePersona();
   const { isSuperAdmin, session } = useAuth();
-  const canGenerateContent = isSuperAdmin && !isRoundtable;
+  const canGenerateContent = isSuperAdmin && (!isRoundtable || persona === "sales");
+  const canCloneCampaigns = isSuperAdmin && !isRoundtable;
   const filterPanelRef = useRef<HTMLDivElement | null>(null);
   const categoryListRef = useRef<HTMLDivElement | null>(null);
   const listViewportRef = useRef<HTMLDivElement | null>(null);
@@ -1790,7 +1791,7 @@ function CampaignListPage({ isRoundtable }: { isRoundtable: boolean }) {
                               <ChevronRight className="ml-1 h-3 w-3" />
                             </Button>
                           </Link>
-                          {isSuperAdmin && <Button type="button" variant="outline" className="h-9 px-3.5 text-xs font-semibold"
+                          {canCloneCampaigns && <Button type="button" variant="outline" className="h-9 px-3.5 text-xs font-semibold"
                             aria-label={`Clone ${campaign.name}`} title="Create a fresh campaign from these leads"
                             onClick={event => { event.stopPropagation(); setReuseTarget(campaign); }}>
                             <Copy className="mr-1.5 h-3.5 w-3.5" />Clone
@@ -1875,12 +1876,12 @@ function CampaignListPage({ isRoundtable }: { isRoundtable: boolean }) {
         </div>
       </div>
 
-      {isSuperAdmin && reuseTarget && <ReuseCampaignDialog key={`${persona}:${reuseTarget.id}`} campaign={reuseTarget} persona={persona}
+      {canCloneCampaigns && reuseTarget && <ReuseCampaignDialog key={`${persona}:${reuseTarget.id}`} campaignId={reuseTarget.id} persona={persona}
         onClose={() => setReuseTarget(null)} onCreated={(id, count) => {
           invalidateCampaignPages();
           setReuseTarget(null);
           toast.success(`Created a new campaign with ${count} leads.`);
-          router.push(buildCampaignDetailHref(id, 1, isRoundtable ? "roundtable" : undefined));
+          router.push(buildCampaignDetailHref(id, 1));
         }} />}
 
       <CampaignActionDialog
