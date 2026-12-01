@@ -1,3 +1,4 @@
+import { scopePlaygroundRequest } from "@/lib/playgroundScope";
 import axios, { type AxiosInstance } from "axios";
 import { apiClient } from "./apiClient";
 import { invalidateCampaignPagesAfterMutation } from "./campaignPageCache";
@@ -674,6 +675,7 @@ export type ListDepartmentMailWebhooksResponse = {
 };
 
 export type CreateDepartmentMailWebhookRequest = {
+  senderKey?: string;
   department: MailWebhookDepartment;
   name: string;
   webhookUrl: string;
@@ -2534,6 +2536,7 @@ export async function createDepartmentMailWebhook(
     {
       department: payload.department,
       name: payload.name.trim(),
+      senderKey: payload.senderKey,
       webhookUrl: payload.webhookUrl.trim(),
       isActive: payload.isActive,
     }
@@ -2832,3 +2835,5 @@ export const api = axios.create({
 
 api.interceptors.request.use(attachAuthToken);
 api.interceptors.response.use(invalidateCampaignPagesAfterMutation);
+
+api.interceptors.request.use(scopePlaygroundRequest);

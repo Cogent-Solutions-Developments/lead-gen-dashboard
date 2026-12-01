@@ -1,3 +1,4 @@
+import { playgroundApiUrl } from "@/lib/playgroundScope";
 import { AxiosHeaders, type InternalAxiosRequestConfig } from "axios";
 import { getLocalDevNgrokHeaders } from "@/lib/devNgrok";
 import { invalidateCampaignPages } from "./campaignPageCache";
@@ -1333,6 +1334,10 @@ export function clearProtectedObjectUrlCache(match?: string) {
 }
 
 export async function createProtectedObjectUrl(pathOrUrl: string, directUrlPath?: string): Promise<ProtectedObjectUrl> {
+  if (typeof window !== "undefined") {
+    pathOrUrl = playgroundApiUrl(pathOrUrl, window.location.pathname, window.location.search);
+    if (directUrlPath) directUrlPath = playgroundApiUrl(directUrlPath, window.location.pathname, window.location.search);
+  }
   const cacheKey = directUrlPath ? `direct:${directUrlPath}` : "";
   const cached = cacheKey ? DIRECT_OBJECT_URL_CACHE.get(cacheKey) : undefined;
   if (cached && cached.expiresAt > Date.now() + 60_000) {
@@ -1376,6 +1381,10 @@ export async function downloadProtectedFile(
   fileName: string,
   directUrlPath?: string
 ) {
+  if (typeof window !== "undefined") {
+    downloadPath = playgroundApiUrl(downloadPath, window.location.pathname, window.location.search);
+    if (directUrlPath) directUrlPath = playgroundApiUrl(directUrlPath, window.location.pathname, window.location.search);
+  }
   if (directUrlPath) {
     try {
       const direct = await authRequest<DirectDownloadResponse>(directUrlPath);

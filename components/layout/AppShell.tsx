@@ -30,6 +30,8 @@ function isSuperOnlyPath(pathname: string) {
   return (
     pathname === "/settings" ||
     pathname.startsWith("/settings/") ||
+    pathname === "/playground" ||
+    pathname.startsWith("/playground/") ||
     pathname === "/replies" ||
     pathname === "/campaigns/new" ||
     pathname.startsWith("/admin")

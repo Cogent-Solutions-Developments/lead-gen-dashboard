@@ -4,6 +4,7 @@ import test from "node:test";
 import { runInNewContext } from "node:vm";
 import axios from "axios";
 import ts from "typescript";
+import * as playgroundScope from "../lib/playgroundScope.ts";
 import * as campaignPageCache from "../lib/campaignPageCache.ts";
 
 const params = { status: "all", limit: 4, offset: 0, categories: [], includeCategories: true };
@@ -36,6 +37,7 @@ function load(relativePath, dependencies) {
 
 function createRouter(adapter) {
   const dependencies = {
+    "@/lib/playgroundScope": playgroundScope,
     axios: { default: { create: (config) => axios.create({ ...config, adapter }) } },
     "@/lib/auth": { attachAuthToken: (config) => config },
     "@/lib/devNgrok": { getLocalDevNgrokHeaders: () => ({}) },
@@ -106,5 +108,23 @@ for (const [persona, prefix] of departments) {
     assert.equal(campaignPageCache.readCampaignPage(scope, params), page);
     await assert.rejects(client.put("/api/leads/lead-1/reject"), /Rejection failed/);
     assert.equal(campaignPageCache.readCampaignPage(scope, params), page);
+  });
+}
+
+for (const [persona, prefix] of departments) {
+  test(`${persona}: detail clients scope both pre-prefixed and generic URLs to Playground`, async () => {
+    const previous = globalThis.window;
+    globalThis.window = { location: { pathname: "/playground/campaigns/test", search: "" } };
+    const urls = [];
+    try {
+      const router = createRouter(async config => {
+        urls.push(config.url);
+        return { data: {}, status: 200, statusText: "OK", headers: {}, config };
+      });
+      const client = router.getApiKeyClient(persona);
+      await client.get("/api/campaigns/test/info");
+      await client.get(`${prefix}/campaigns/test/info`);
+      assert.deepEqual(urls, [`/api/admin/playground${prefix.slice(4)}/campaigns/test/info`, `/api/admin/playground${prefix.slice(4)}/campaigns/test/info`]);
+    } finally { globalThis.window = previous; }
   });
 }

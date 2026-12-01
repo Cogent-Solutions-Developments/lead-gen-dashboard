@@ -132,8 +132,10 @@ function RenameWebhookDialog({
   );
 }
 
-export function OutreachMailWebhookSettings({ onBack, initialDepartment = "sales" }: { onBack: () => void; initialDepartment?: MailWebhookDepartment }) {
-  const [departments, setDepartments] = useState(DEFAULT_DEPARTMENTS);
+export function OutreachMailWebhookSettings({ onBack, initialDepartment = "sales", playground = false }: { playground?: boolean; onBack: () => void; initialDepartment?: MailWebhookDepartment }) {
+  const defaults = useMemo(() => playground ? DEFAULT_DEPARTMENTS.filter(group => group.value !== "status-outreach") : DEFAULT_DEPARTMENTS, [playground]);
+  const [senderKey, setSenderKey] = useState("");
+  const [departments, setDepartments] = useState(defaults);
   const [webhooks, setWebhooks] = useState<DepartmentMailWebhook[]>([]);
   const [selectedDepartment, setSelectedDepartment] = useState<MailWebhookDepartment>(initialDepartment);
   const [webhookName, setWebhookName] = useState(() => DEFAULT_DEPARTMENTS.find(group => group.value === initialDepartment)!.suggestedWebhookName);
@@ -156,16 +158,16 @@ export function OutreachMailWebhookSettings({ onBack, initialDepartment = "sales
       // Keep every mail group visible even when a cached/older API response
       // contains only the original three departments.
       const summaries = Array.isArray(response.departments) ? response.departments : [];
-      setDepartments(DEFAULT_DEPARTMENTS.map(group => summaries.find(summary => summary.value === group.value) ?? group));
+      setDepartments(defaults.map(group => summaries.find(summary => summary.value === group.value) ?? group));
       setWebhooks(Array.isArray(response.items) ? response.items : []);
     } catch (error: unknown) {
       toast.error("Failed to load mail webhooks", { description: getErrorMessage(error) });
-      setDepartments(DEFAULT_DEPARTMENTS);
+      setDepartments(defaults);
       setWebhooks([]);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [defaults]);
 
   useEffect(() => {
     void loadConfiguration();
@@ -203,7 +205,7 @@ export function OutreachMailWebhookSettings({ onBack, initialDepartment = "sales
     }
     try {
       setCreating(true);
-      await createDepartmentMailWebhook({ department: selectedDepartment, name: normalizedName, webhookUrl: normalizedUrl, isActive: newWebhookActive });
+      await createDepartmentMailWebhook({ senderKey: playground ? senderKey.trim().toLowerCase() : undefined, department: selectedDepartment, name: normalizedName, webhookUrl: normalizedUrl, isActive: newWebhookActive });
       setWebhookUrl("");
       setNameCustomized(false);
       setNewWebhookActive(true);
@@ -279,9 +281,9 @@ export function OutreachMailWebhookSettings({ onBack, initialDepartment = "sales
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-100"><Webhook className="h-5 w-5 text-blue-600" /></div>
               <div>
-                <p className="mb-1 text-xs font-medium text-slate-400">Settings / Outreach Configuration / Mail webhook</p>
-                <h2 className="font-semibold text-slate-900">Mail webhook</h2>
-                <p className="text-sm text-slate-500">Manage Make.com mail delivery webhooks by department</p>
+                <p className="mb-1 text-xs font-medium text-slate-400">{playground ? "Settings / Outreach Configuration / Playground" : "Settings / Outreach Configuration / Mail webhook"}</p>
+                <h2 className="font-semibold text-slate-900">{playground ? "Playground mail webhooks" : "Mail webhook"}</h2>
+                <p className="text-sm text-slate-500">{playground ? "Playground-only Make.com email webhooks" : "Manage Make.com mail delivery webhooks by department"}</p>
               </div>
             </div>
           </div>
@@ -314,7 +316,8 @@ export function OutreachMailWebhookSettings({ onBack, initialDepartment = "sales
             <div><h3 className="font-semibold text-slate-900">Add {selectedSummary.label} webhook</h3><p className="text-sm text-slate-500">Enter the full URL once. Saved webhooks are masked after creation.</p></div>
             {selectedSummary.activeWebhookCount > 1 ? <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-100 px-2.5 py-1 text-xs font-medium text-blue-700"><RotateCw className="h-3.5 w-3.5" />Sequential rotation enabled</span> : null}
           </div>
-          <form className="grid gap-3 lg:grid-cols-[minmax(0,0.65fr)_minmax(0,1.35fr)_auto_auto] lg:gap-y-1" onSubmit={handleCreate}>
+              {playground ? <label className="mb-4 block max-w-md text-sm font-medium text-slate-700">Sender mailbox key<Input form="mail-webhook-create" value={senderKey} onChange={event => setSenderKey(event.target.value)} required minLength={3} maxLength={120} placeholder="new-mailbox@example.com" /><span className="text-xs text-slate-500">Use the same key for every webhook sending from this mailbox.</span></label> : null}
+          <form id="mail-webhook-create" className="grid gap-3 lg:grid-cols-[minmax(0,0.65fr)_minmax(0,1.35fr)_auto_auto] lg:gap-y-1" onSubmit={handleCreate}>
             <div className="grid min-w-0 gap-1 lg:row-span-3 lg:grid-rows-subgrid">
               <label className="block text-sm font-medium text-slate-700" htmlFor="mail-webhook-name">Webhook name</label>
               <Input id="mail-webhook-name" className="h-10" value={webhookName} onChange={(event) => { setWebhookName(event.target.value); setNameCustomized(true); }} maxLength={120} placeholder="Sales Mail Webhook 1" autoComplete="off" disabled={creating} required />

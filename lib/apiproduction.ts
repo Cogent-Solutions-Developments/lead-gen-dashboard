@@ -1,3 +1,4 @@
+import { scopePlaygroundRequest } from "@/lib/playgroundScope";
 import axios from "axios";
 import { attachAuthToken } from "@/lib/auth";
 import { invalidateCampaignPagesAfterMutation } from "./campaignPageCache";
@@ -1014,8 +1015,10 @@ api.interceptors.response.use(invalidateCampaignPagesAfterMutation);
 api.interceptors.request.use((config) => {
   attachAuthToken(config);
   const url = config.url || "";
-  if (url.startsWith("/api/") && !url.startsWith("/api/productions/")) {
+  if (!url.startsWith("/api/admin/playground/") && url.startsWith("/api/") && !url.startsWith("/api/productions/")) {
     config.url = url.replace(/^\/api\//, "/api/productions/");
   }
-  return config;
+  return scopePlaygroundRequest(config);
 });
+
+apiClientProduction.interceptors.request.use(scopePlaygroundRequest);

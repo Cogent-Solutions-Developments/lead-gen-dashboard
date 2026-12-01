@@ -31,6 +31,7 @@ function settingsBrowser(initialHref = "/settings") {
   };
   const pageModule = { exports: {} };
   const dependencies = {
+    "@/components/playground/PlaygroundSendingPolicy": { PlaygroundSendingPolicy: sectionView("playground") },
     react: React,
     "react/jsx-runtime": jsxRuntime,
     "next/link": ({ href, children }) => {

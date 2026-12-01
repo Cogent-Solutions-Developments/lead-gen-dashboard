@@ -1,5 +1,7 @@
 "use client";
 
+import { playgroundHref } from "@/lib/playgroundScope";
+import { PlaygroundCampaignControls } from "@/components/playground/PlaygroundCampaignControls";
 import { EmailSequenceTemplateEditor } from "@/components/campaigns/EmailSequenceTemplateEditor";
 
 import { LeadSheetPanel, LeadSheetFilterButtons, leadSheetToolbarClassName } from "@/components/leads/LeadSheetPresentation";
@@ -51,7 +53,7 @@ import { toast } from "sonner";
 import { controlGenerationJob, getActiveGenerationJob, getGenerationJob } from "@/lib/contentGenerationJobs";
 import { generationStatus, generationLeadSnapshot } from "@/lib/contentGenerationState";
 import { isCampaignLeadSelectionBlocked, leadSendabilityReason, hasLeadContentEdits } from "@/lib/campaignLeadReadiness";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useParams, useRouter, useSearchParams, usePathname } from "next/navigation";
 import {
   approveSelectedCampaignLeads,
   deleteCampaignEmailTemplate,
@@ -107,7 +109,7 @@ function BackToCampaignsLink({ campaignId }: { campaignId: string }) {
   const returnPage = parseCampaignPageParam(searchParams.get(CAMPAIGN_RETURN_PAGE_QUERY_PARAM));
 
   return (
-    <Link href={buildCampaignListReturnHref(returnPage, campaignId)}>
+    <Link href={playgroundHref(buildCampaignListReturnHref(returnPage, campaignId))}>
       <Button className="analytics-frost-btn h-9 px-3.5">
         <ArrowLeft className="h-4 w-4" />
         Back to Campaigns
@@ -1374,7 +1376,9 @@ async function deleteLeadAttachment(
 }
 
 function SuperAdminCampaignDetailPage() {
-  const whatsappOutreachEnabled = useWhatsAppOutreach();
+  const playground = usePathname().startsWith("/playground");
+  const whatsappEnabled = useWhatsAppOutreach();
+  const whatsappOutreachEnabled = !playground && whatsappEnabled;
   const params = useParams<{ id: string }>();
   const campaignId = params.id;
   const { persona } = usePersona();
@@ -1389,7 +1393,7 @@ function SuperAdminCampaignDetailPage() {
   const [linkedinTemplateBody, setLinkedinTemplateBody] = useState("");
   const [savedLinkedinTemplateBody, setSavedLinkedinTemplateBody] = useState("");
   const [isHeyreachCampaignSaving, setIsHeyreachCampaignSaving] = useState(false);
-  const [activeChannelSetup, setActiveChannelSetup] = useState<"linkedin" | "email" | "followups">("linkedin");
+  const [activeChannelSetup, setActiveChannelSetup] = useState<"linkedin" | "email" | "followups">(playground ? "email" : "linkedin");
   const [leads, setLeads] = useState<Lead[]>([]);
   const [loading, setLoading] = useState(true);
   const [leadFilter, setLeadFilter] = useState<LeadFilterKey>("new");
@@ -3867,7 +3871,7 @@ function SuperAdminCampaignDetailPage() {
                 isConfigured: FOLLOW_UP_STEPS.some((_, index) => Boolean(followUpTemplates[index + 1]?.subject.trim() && followUpTemplates[index + 1]?.body.trim())),
                 configuredLabel: "Configured",
               },
-            ].map((channel) => {
+            ].filter(channel => !playground || channel.id !== "linkedin").map((channel) => {
               const isActive = activeChannelSetup === channel.id;
               return (
                 <button
@@ -3901,7 +3905,7 @@ function SuperAdminCampaignDetailPage() {
           </div>
 
           <div className="p-5">
-            {activeChannelSetup === "linkedin" ? (
+            {!playground && activeChannelSetup === "linkedin" ? (
               <div>
                 <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
                   <div className="flex items-center gap-3">
@@ -4399,7 +4403,7 @@ function SuperAdminCampaignDetailPage() {
                 const canSendLinkedin = leadHasLinkedinProfile(item);
                 const canSendWhatsapp = leadSupportsWhatsappAction(item);
                 const showEmailAction = canSendEmail;
-                const showLinkedinAction = canSendLinkedin;
+                const showLinkedinAction = !playground && canSendLinkedin;
                 const showWhatsappAction = whatsappOutreachEnabled && canSendWhatsapp;
                 const mailStatus = item.approvalStatus === "approved" && canSendEmail
                   ? getLeadMailStatus(item)
@@ -5628,5 +5632,6 @@ function NormalUserCampaignDetailRedirect() {
 
 export default function CampaignDetailPage() {
   const { isSuperAdmin } = useAuth();
-  return isSuperAdmin ? <SuperAdminCampaignDetailPage /> : <NormalUserCampaignDetailRedirect />;
+  const playground = usePathname().startsWith("/playground");
+  return isSuperAdmin ? <>{playground ? <PlaygroundCampaignControls /> : null}<SuperAdminCampaignDetailPage /></> : <NormalUserCampaignDetailRedirect />;
 }

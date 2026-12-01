@@ -1,5 +1,7 @@
 "use client";
 
+import { PlaygroundUploadDialog } from "@/components/playground/PlaygroundUploadDialog";
+import { playgroundHref } from "@/lib/playgroundScope";
 import { CampaignListHeader, campaignListShellClassName, CampaignPageHeader } from "@/components/campaigns/CampaignListPresentation";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -322,6 +324,8 @@ type CampaignDialogTarget = {
 function SuperAdminCampaignsPage() {
   const router = useRouter();
   const pathname = usePathname();
+  const playground = pathname.startsWith("/playground");
+  const [uploadOpen, setUploadOpen] = useState(false);
   const searchParams = useSearchParams();
   const initialPage = parseCampaignPageParam(searchParams.get(CAMPAIGN_PAGE_QUERY_PARAM));
   const selectedCampaignId = searchParams.get(CAMPAIGN_SELECTED_QUERY_PARAM);
@@ -379,7 +383,7 @@ function SuperAdminCampaignsPage() {
       ["preparing", "running", "stopping"].includes(contentGenerationByCampaign[campaign.id]?.status)
     );
   }, [items, contentGenerationByCampaign]);
-  const cacheScope = JSON.stringify([persona, session?.user.id, session?.user.role, session?.accessToken]);
+  const cacheScope = JSON.stringify([playground, persona, session?.user.id, session?.user.role, session?.accessToken]);
   const pageParams = useMemo(() => ({
     status: "all", limit: itemsPerPage, offset: (currentPage - 1) * itemsPerPage,
     ...buildCampaignFilterParams(appliedFilters),
@@ -1282,7 +1286,7 @@ function SuperAdminCampaignsPage() {
 
   return (
     <div className="font-sans flex h-[calc(100dvh-3rem)] min-h-0 flex-col overflow-hidden bg-transparent p-1">
-      <CampaignPageHeader title="Campaigns" description="Manage and track your lead generation workflows">
+      <CampaignPageHeader title={playground ? "Playground" : "Campaigns"} description={playground ? "Warm up mailboxes with isolated, paced email campaigns" : "Manage and track your lead generation workflows"}>
         <div className="flex items-center gap-3">
           <div ref={filterPanelRef} className="relative">
             <Button
@@ -1466,7 +1470,7 @@ function SuperAdminCampaignsPage() {
             )}
           </div>
 
-          {isSuperAdmin ? (
+          {isSuperAdmin && playground ? <Button className="btn-sidebar-noise h-10" onClick={() => setUploadOpen(true)}><Plus className="h-4 w-4" /> Upload Campaign</Button> : isSuperAdmin ? (
             <Link href="/campaigns/new">
               <Button className="btn-sidebar-noise h-10">
                 <Plus className="h-4 w-4" />
@@ -1476,6 +1480,7 @@ function SuperAdminCampaignsPage() {
           ) : null}
         </div>
       </CampaignPageHeader>
+      {playground && uploadOpen ? <PlaygroundUploadDialog onClose={() => setUploadOpen(false)} /> : null}
 
       <div className="mt-5 min-h-0 flex-1 pr-1">
         <div className={listShell}>
@@ -1611,7 +1616,7 @@ function SuperAdminCampaignsPage() {
 
                         </div>
 
-                        <Link href={buildCampaignDetailHref(campaign.id, currentPage)} className="block">
+                        <Link href={playgroundHref(buildCampaignDetailHref(campaign.id, currentPage))} className="block">
                           <h3 className="truncate text-base font-semibold text-zinc-900 transition-colors hover:text-blue-700">
                             {campaign.name}
                           </h3>
@@ -1772,7 +1777,7 @@ function SuperAdminCampaignsPage() {
                             </Button>
                           ) : null}
 
-                          <Link href={buildCampaignDetailHref(campaign.id, currentPage)}>
+                          <Link href={playgroundHref(buildCampaignDetailHref(campaign.id, currentPage))}>
                             <Button
                               className="h-9 rounded-md border border-zinc-300/80 bg-white/82 px-3.5 text-xs font-semibold text-zinc-700 shadow-[0_8px_14px_-12px_rgba(2,10,27,0.42),inset_0_1px_0_rgba(255,255,255,0.95)] hover:border-zinc-300 hover:bg-white hover:text-zinc-900"
                             >
@@ -1870,7 +1875,7 @@ function SuperAdminCampaignsPage() {
           invalidateCampaignPages();
           setReuseTarget(null);
           toast.success(`Created a new campaign with ${count} leads.`);
-          router.push(buildCampaignDetailHref(id, 1));
+          router.push(playgroundHref(buildCampaignDetailHref(id, 1)));
         }} />}
 
       <CampaignActionDialog
