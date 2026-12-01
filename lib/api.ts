@@ -160,6 +160,7 @@ export type CampaignListItem = {
   canonicalEventName?: string | null;
   status: string;
   campaignType?: CampaignType;
+  campaignKind?: import("./campaignNavigation").CampaignKind;
   manualUpload?: boolean;
   campaignSource?: string | null;
   createdByUserId?: string | null;
@@ -191,6 +192,7 @@ export type ContentGenerationJob = {
 };
 
 export type CampaignListParams = {
+  campaignKind?: import("./campaignNavigation").CampaignKind;
   eventRegistryId?: string;
   eventYear?: number;
   eventDateFrom?: string;
@@ -211,6 +213,7 @@ export type CampaignListResponse = {
   campaigns: CampaignListItem[];
   total: number;
   hasMore: boolean;
+  campaignKind?: import("./campaignNavigation").CampaignKind;
   categories?: string[];
 };
 
@@ -223,6 +226,7 @@ export type CampaignDetail = {
   canonicalEventName?: string | null;
   status: string;
   campaignType?: CampaignType;
+  campaignKind?: import("./campaignNavigation").CampaignKind;
   manualUpload?: boolean;
   campaignSource?: string | null;
   createdByUserId?: string | null;
@@ -260,6 +264,7 @@ export type CreateCampaignResponse = {
   canonicalEventName?: string | null;
   status: string;
   campaignType?: CampaignType;
+  campaignKind?: import("./campaignNavigation").CampaignKind;
   manualUpload?: boolean;
   campaignSource?: string | null;
   createdByUserId?: string | null;
@@ -292,6 +297,10 @@ export type UploadCampaignRequest = {
   eventRegistryId?: string;
   leadType: import("@/lib/leads/leadTypes").LeadType;
   leadSheet: File | Blob;
+};
+
+export type RoundtableUploadRequest = Pick<UploadCampaignRequest, "category" | "icp" | "leadType" | "leadSheet"> & {
+  campaignKind: "roundtable";
 };
 
 export type UploadCampaignResponse = CreateCampaignResponse & {
@@ -1629,6 +1638,9 @@ export async function listCampaigns(params: CampaignListParams) {
     "/api/campaigns",
     { params, paramsSerializer: { indexes: null } }
   );
+  if (params.campaignKind === "roundtable" && data.campaignKind !== "roundtable") {
+    throw new Error("Roundtable is unavailable on the current Sales API.");
+  }
   return data;
 }
 
@@ -1639,13 +1651,16 @@ export async function createCampaign(payload: string | CreateCampaignRequest) {
   return data;
 }
 
-export async function createCampaignFromUpload(payload: UploadCampaignRequest) {
+export async function createCampaignFromUpload(payload: UploadCampaignRequest | RoundtableUploadRequest) {
+  const isRoundtable = "campaignKind" in payload;
   const formData = new FormData();
-  formData.append("name", payload.name.trim());
-  formData.append("location", payload.location?.trim() ?? "");
+  if (!isRoundtable) {
+    formData.append("name", payload.name.trim());
+    formData.append("location", payload.location?.trim() ?? "");
+    formData.append("date", payload.date?.trim() ?? "");
+    formData.append("eventRegistryId", payload.eventRegistryId?.trim() ?? "");
+  }
   formData.append("category", payload.category?.trim() ?? "");
-  formData.append("date", payload.date?.trim() ?? "");
-  formData.append("eventRegistryId", payload.eventRegistryId?.trim() ?? "");
   formData.append("icp", payload.icp?.trim() ?? "");
   formData.append("leadType", payload.leadType);
 
@@ -1656,7 +1671,8 @@ export async function createCampaignFromUpload(payload: UploadCampaignRequest) {
 
   formData.append("leadSheet", payload.leadSheet, leadSheetName);
 
-  const { data } = await apiClient.post<UploadCampaignResponse>("/api/campaigns", formData);
+  const path = isRoundtable ? "/api/campaigns/roundtable" : "/api/campaigns";
+  const { data } = await apiClient.post<UploadCampaignResponse>(path, formData);
   return data;
 }
 

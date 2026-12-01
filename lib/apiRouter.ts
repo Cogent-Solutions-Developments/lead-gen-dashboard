@@ -201,8 +201,14 @@ export function listCampaigns(params: sales.CampaignListParams, persona?: Person
 export const createCampaign: typeof sales.createCampaign = (...args) =>
   pickModule().createCampaign(...args);
 
-export const createCampaignFromUpload: typeof sales.createCampaignFromUpload = (...args) =>
-  pickModule().createCampaignFromUpload(...args);
+export async function createCampaignFromUpload(payload: sales.UploadCampaignRequest | sales.RoundtableUploadRequest, persona?: Persona) {
+  const campaignApi = pickModule(persona);
+  if ("campaignKind" in payload) {
+    if (campaignApi !== sales) throw new Error("Roundtable uploads are available in Sales only.");
+    return sales.createCampaignFromUpload(payload);
+  }
+  return campaignApi.createCampaignFromUpload(payload);
+}
 
 export const validateLeadTemplateUpload: typeof sales.validateLeadTemplateUpload = (...args) =>
   pickModule().validateLeadTemplateUpload(...args);
@@ -326,7 +332,7 @@ export function createCampaignFromUploadForPersona(
   persona: DepartmentPersona,
   payload: sales.UploadCampaignRequest
 ): ReturnType<typeof sales.createCampaignFromUpload> {
-  return pickModule(persona).createCampaignFromUpload(payload);
+  return createCampaignFromUpload(payload, persona);
 }
 
 export function validateLeadTemplateUploadForPersona(

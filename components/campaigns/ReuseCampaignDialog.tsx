@@ -7,8 +7,8 @@ import { Input } from "@/components/ui/input";
 import { getCampaignReuseOptions, reuseCampaign, type CampaignReuseOptions } from "@/lib/campaignReuse";
 import type { Persona } from "@/lib/persona";
 
-export function ReuseCampaignDialog({ campaign, persona, onClose, onCreated }: {
-  campaign: { id: string; name: string };
+export function ReuseCampaignDialog({ campaignId, persona, onClose, onCreated }: {
+  campaignId: string;
   persona: Persona;
   onClose: () => void;
   onCreated: (id: string, count: number) => void;
@@ -31,26 +31,27 @@ export function ReuseCampaignDialog({ campaign, persona, onClose, onCreated }: {
 
   useEffect(() => {
     let cancelled = false;
-    getCampaignReuseOptions(campaign.id, persona).then(data => {
+    getCampaignReuseOptions(campaignId, persona).then(data => {
       if (cancelled) return;
       setOptions(data);
       setEventId(data.suggestedEventId || "");
       setCategory(data.category || "");
       setError("");
     }).catch(error => {
-      if (!cancelled) setError(error instanceof Error ? error.message : "Unable to load events.");
+      if (!cancelled) setError(error instanceof Error ? error.message : "Unable to load campaign details.");
     });
     return () => { cancelled = true; };
-  }, [campaign.id, persona, attempt]);
+  }, [campaignId, persona, attempt]);
 
   const events = (options?.events || []).filter(event => event.isActive);
+  const canSubmit = Boolean(options?.leadCount && eventId);
 
   return <dialog ref={dialogRef} aria-labelledby="reuse-campaign-title"
     onCancel={event => { event.preventDefault(); if (!submitting.current) onClose(); }}
     className="fixed inset-0 m-auto w-[calc(100%_-_2rem)] max-h-[90dvh] max-w-lg overflow-y-auto rounded-2xl border border-zinc-300 bg-white p-6 text-zinc-900 shadow-xl backdrop:bg-zinc-950/40 backdrop:backdrop-blur-sm">
     <form onSubmit={async event => {
       event.preventDefault();
-      if (!eventId || !options || !options.leadCount || submitting.current) return;
+      if (!canSubmit || submitting.current) return;
       submitting.current = true;
       setBusy(true);
       setError("");
@@ -58,7 +59,11 @@ export function ReuseCampaignDialog({ campaign, persona, onClose, onCreated }: {
         const key = JSON.stringify([eventId, category.trim()]);
         const requestId = requests.current.get(key) || crypto.randomUUID();
         requests.current.set(key, requestId);
-        const result = await reuseCampaign(campaign.id, persona, { eventRegistryId: eventId, category: category.trim(), requestId });
+        const result = await reuseCampaign(campaignId, persona, {
+          eventRegistryId: eventId,
+          category: category.trim(),
+          requestId,
+        });
         onCreated(result.id, result.reusedLeads);
       } catch (error) {
         setError(error instanceof Error ? error.message : "Unable to create campaign. Please retry.");
@@ -89,7 +94,7 @@ export function ReuseCampaignDialog({ campaign, persona, onClose, onCreated }: {
       {error && <div role="alert" className="mt-3 text-sm text-rose-700">{error}{!options && <Button type="button" variant="ghost" onClick={() => { setError(""); setAttempt(value => value + 1); }}>Retry loading</Button>}</div>}
       <div className="mt-6 flex justify-end gap-2">
         <Button type="button" variant="outline" disabled={busy} onClick={onClose}>Cancel</Button>
-        <Button type="submit" disabled={busy || !options?.leadCount || !eventId}>{busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{busy ? "Creating…" : "Create campaign"}</Button>
+        <Button type="submit" disabled={busy || !canSubmit}>{busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{busy ? "Creating…" : "Create campaign"}</Button>
       </div>
     </form>
   </dialog>;

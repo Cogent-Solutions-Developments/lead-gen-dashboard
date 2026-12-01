@@ -51,7 +51,7 @@ import { toast } from "sonner";
 import { controlGenerationJob, getActiveGenerationJob, getGenerationJob } from "@/lib/contentGenerationJobs";
 import { generationStatus, generationLeadSnapshot } from "@/lib/contentGenerationState";
 import { isCampaignLeadSelectionBlocked, leadSendabilityReason, hasLeadContentEdits } from "@/lib/campaignLeadReadiness";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   approveSelectedCampaignLeads,
   deleteCampaignEmailTemplate,
@@ -82,9 +82,12 @@ import { getLinkedinProfileUrl } from "@/lib/linkedinProfileUrl";
 import { usePersona } from "@/hooks/usePersona";
 import { useAuth } from "@/hooks/useAuth";
 import {
+  buildCampaignDetailHref,
   buildCampaignListReturnHref,
   CAMPAIGN_RETURN_PAGE_QUERY_PARAM,
   parseCampaignPageParam,
+  ROUNDTABLE_PATH,
+  type CampaignKind,
 } from "@/lib/campaignNavigation";
 
 // -----------------------------
@@ -102,17 +105,17 @@ const WhatsAppIcon = ({ className }: { className?: string }) => (
   </svg>
 );
 
-function BackToCampaignsLink({ campaignId }: { campaignId: string }) {
+function BackToCampaignsLink({ campaignId, isRoundtable }: { campaignId: string; isRoundtable: boolean }) {
   const searchParams = useSearchParams();
   const returnPage = parseCampaignPageParam(searchParams.get(CAMPAIGN_RETURN_PAGE_QUERY_PARAM));
 
   return (
-    <Link href={buildCampaignListReturnHref(returnPage, campaignId)}>
-      <Button className="analytics-frost-btn h-9 px-3.5">
+    <Button asChild className="analytics-frost-btn h-9 px-3.5">
+      <Link href={buildCampaignListReturnHref(returnPage, campaignId, isRoundtable ? "roundtable" : undefined)}>
         <ArrowLeft className="h-4 w-4" />
-        Back to Campaigns
-      </Button>
-    </Link>
+        {isRoundtable ? "Back to Roundtable" : "Back to Campaigns"}
+      </Link>
+    </Button>
   );
 }
 
@@ -310,6 +313,7 @@ function mapCampaignLead(x: any): Lead {
 
 interface CampaignDetail {
   id: string;
+  campaignKind?: CampaignKind;
   name: string;
   icpPreview: string;
   status: string;
@@ -1373,16 +1377,17 @@ async function deleteLeadAttachment(
   await api.delete(`/api/leads/${leadId}/attachments/${attachmentId}`);
 }
 
-function SuperAdminCampaignDetailPage() {
+function CampaignDetailView({ campaignId, isRoundtable }: { campaignId: string; isRoundtable: boolean }) {
   const whatsappOutreachEnabled = useWhatsAppOutreach();
-  const params = useParams<{ id: string }>();
-  const campaignId = params.id;
+  const router = useRouter();
   const { persona } = usePersona();
   const { isSuperAdmin } = useAuth();
   const canManageLeadActions = isSuperAdmin;
   const api = useMemo(() => getApiKeyClient(persona), [persona]);
 
   const [campaign, setCampaign] = useState<CampaignDetail | null>(null);
+  const isRoundtableCampaign = campaign?.campaignKind === "roundtable";
+  const canGenerateContent = canManageLeadActions && (persona === "sales" || (!isRoundtable && !isRoundtableCampaign));
   const [campaignCategory, setCampaignCategory] = useState<string>("");
   const [heyreachCampaignId, setHeyreachCampaignId] = useState("");
   const [savedHeyreachCampaignId, setSavedHeyreachCampaignId] = useState("");
@@ -1809,9 +1814,9 @@ function SuperAdminCampaignDetailPage() {
   );
   const selectedFollowUpCount = selectedFollowUpLeads.length;
   const selectedBulkChannelCount = bulkSendChannel === "email" ? selectedBulkEmailCount : selectedBulkWhatsappCount;
-  const isBulkGeneratingContent =
-    contentGenerationQueue.status === "running" || contentGenerationQueue.status === "stopping";
-  const isContentGenerationPaused = contentGenerationQueue.status === "paused";
+  const contentGenerationStatus = canGenerateContent ? contentGenerationQueue.status : "idle";
+  const isBulkGeneratingContent = contentGenerationStatus === "running" || contentGenerationStatus === "stopping";
+  const isContentGenerationPaused = contentGenerationStatus === "paused";
   const isContentGenerationActive = isBulkGeneratingContent || isContentGenerationPaused;
   const selectableCurrentPageLeads = canManageLeadActions
     ? paginatedLeads.filter((lead) => !isLeadSelectionBlocked(lead))
@@ -2344,6 +2349,12 @@ function SuperAdminCampaignDetailPage() {
   }, [campaignId, persona]);
 
   useEffect(() => {
+    if (isRoundtableCampaign && !isRoundtable) {
+      router.replace(buildCampaignDetailHref(campaignId, 1, "roundtable"));
+    }
+  }, [campaignId, isRoundtable, isRoundtableCampaign, router]);
+
+  useEffect(() => {
     if (!campaignId) return;
 
     const summary = consumeCampaignUploadSummary(campaignId);
@@ -2648,7 +2659,7 @@ function SuperAdminCampaignDetailPage() {
   });
   const trackedJobId = contentGenerationQueue.jobId;
   useEffect(() => {
-    if (!campaignId || !canManageLeadActions) return;
+    if (!campaignId || !canGenerateContent) return;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     let refreshedSnapshot: string | null = null;
@@ -2688,7 +2699,7 @@ function SuperAdminCampaignDetailPage() {
     };
     void poll();
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [campaignId, canManageLeadActions, trackedJobId]);
+  }, [campaignId, canGenerateContent, trackedJobId]);
 
   const resetContentGenerationQueue = () => {
     contentGenerationPauseRequestedRef.current = false;
@@ -2787,7 +2798,7 @@ function SuperAdminCampaignDetailPage() {
   };
 
   const handleBulkGenerateContent = async () => {
-    if (!canManageLeadActions || isContentGenerationActive) return;
+    if (!canGenerateContent || isContentGenerationActive) return;
     if (selectedContentGenerationCount === 0) {
       toast.error("Select leads for content generation", {
         description: "Selected leads need an email address and must not be suppressed or blocked.",
@@ -2807,7 +2818,7 @@ function SuperAdminCampaignDetailPage() {
   };
 
   const handleGenerateSelectedLeadAgain = async () => {
-    if (!canManageLeadActions || !selectedLead || isContentGenerationActive) return;
+    if (!canGenerateContent || !selectedLead || isContentGenerationActive) return;
     if (!hasText(selectedLead.email)) {
       toast.error("Email address required", {
         description: "This lead needs an email address before content can be generated.",
@@ -2825,7 +2836,7 @@ function SuperAdminCampaignDetailPage() {
   };
 
   const handleStopContentGeneration = async () => {
-    if (!canManageLeadActions || contentGenerationQueue.status !== "running") return;
+    if (contentGenerationStatus !== "running") return;
     contentGenerationPauseRequestedRef.current = true;
     setContentGenerationQueue((prev) => ({ ...prev, status: "stopping" }));
     if (contentGenerationQueue.jobId) {
@@ -2840,7 +2851,7 @@ function SuperAdminCampaignDetailPage() {
   };
 
   const handleContinueContentGeneration = async () => {
-    if (!canManageLeadActions || contentGenerationQueue.status !== "paused") return;
+    if (contentGenerationStatus !== "paused") return;
     if (!contentGenerationQueue.jobId || contentGenerationQueue.budgetExhausted) {
       toast.error("This run cannot be resumed", { description: "Review its status and budget in Settings → Content Generation." });
       return;
@@ -3674,7 +3685,7 @@ function SuperAdminCampaignDetailPage() {
     Boolean(selectedLead) && !hasText(editForm.contentEmailSubject) && !hasText(editForm.contentEmail);
   const selectedChannelApproved =
     selectedLead && getChannelApprovalStatus(selectedLead, reviewChannel) === "approved";
-  const selectedEmptyContentNotice = selectedContentEmpty
+  const selectedEmptyContentNotice = canGenerateContent && selectedContentEmpty
     ? {
         title: selectedGenerationFailure?.title || "No generated content available",
         reason:
@@ -3694,10 +3705,19 @@ function SuperAdminCampaignDetailPage() {
     isContentGenerationActive &&
     contentGenerationQueue.remainingLeadIds.includes(selectedLead?.id || "");
 
-  if (loading) {
+  if (loading || (isRoundtableCampaign && !isRoundtable)) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <Loader2 className="h-6 w-6 animate-spin text-zinc-400" />
+      </div>
+    );
+  }
+
+  if (isRoundtable && !isRoundtableCampaign) {
+    return (
+      <div className="space-y-4 p-4">
+        <p role="status" className="text-sm text-zinc-500">Roundtable campaign could not be loaded.</p>
+        <Link href={ROUNDTABLE_PATH} className="text-sm font-semibold text-sidebar-primary">Back to Roundtable</Link>
       </div>
     );
   }
@@ -3747,11 +3767,11 @@ function SuperAdminCampaignDetailPage() {
               fallback={
                 <Button className="analytics-frost-btn h-9 px-3.5" disabled>
                   <ArrowLeft className="h-4 w-4" />
-                  Back to Campaigns
+                  {isRoundtable ? "Back to Roundtable" : "Back to Campaigns"}
                 </Button>
               }
             >
-              <BackToCampaignsLink campaignId={campaignId} />
+              <BackToCampaignsLink campaignId={campaignId} isRoundtable={isRoundtable} />
             </Suspense>
           </div>
         </div>
@@ -3977,7 +3997,7 @@ function SuperAdminCampaignDetailPage() {
                 Select
               </button>
 
-              <button
+              {canGenerateContent ? <button
                 type="button"
                 onClick={handleBulkGenerateContent}
                 disabled={
@@ -4004,7 +4024,7 @@ function SuperAdminCampaignDetailPage() {
                   <Sparkles className="h-3.5 w-3.5" />
                 )}
                 {isBulkGeneratingContent ? "Generating" : "Generate Content"}
-              </button>
+              </button> : null}
 
               {isContentGenerationActive ? (
                 <span className="rounded border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-violet-700">
@@ -4012,7 +4032,7 @@ function SuperAdminCampaignDetailPage() {
                 </span>
               ) : null}
 
-              {contentGenerationQueue.status === "running" ? (
+              {contentGenerationStatus === "running" ? (
                 <button
                   type="button"
                   onClick={handleStopContentGeneration}
@@ -4022,7 +4042,7 @@ function SuperAdminCampaignDetailPage() {
                   <Square className="h-3 w-3" />
                   Pause
                 </button>
-              ) : contentGenerationQueue.status === "stopping" ? (
+              ) : contentGenerationStatus === "stopping" ? (
                 <button
                   type="button"
                   disabled
@@ -4032,7 +4052,7 @@ function SuperAdminCampaignDetailPage() {
                   <Loader2 className="h-3 w-3 animate-spin" />
                   Pausing
                 </button>
-              ) : contentGenerationQueue.status === "paused" ? (
+              ) : contentGenerationStatus === "paused" ? (
                 <button
                   type="button"
                   onClick={() => void handleContinueContentGeneration()}
@@ -4047,7 +4067,7 @@ function SuperAdminCampaignDetailPage() {
                 </button>
               ) : null}
 
-              {contentGenerationQueue.status === "paused" && contentGenerationQueue.jobId ? (
+              {isContentGenerationPaused && contentGenerationQueue.jobId ? (
                 <button type="button" className="px-2 py-1 text-[11px] text-red-700" onClick={async () => {
                   if (!window.confirm("Cancel this saved run? It cannot be resumed. Completed drafts and usage remain saved.")) return;
                   try {
@@ -4057,7 +4077,7 @@ function SuperAdminCampaignDetailPage() {
                   } catch (error: any) { toast.error("Could not cancel generation", { description: error?.message }); }
                 }}>Cancel run</button>
               ) : null}
-              {contentGenerationQueue.budgetExhausted ? <span role="status" className="text-xs text-amber-800">Budget limit reached — review Content Generation settings.</span> : null}
+              {canGenerateContent && contentGenerationQueue.budgetExhausted ? <span role="status" className="text-xs text-amber-800">Budget limit reached — review Content Generation settings.</span> : null}
 
               <button
                 type="button"
@@ -5627,6 +5647,10 @@ function NormalUserCampaignDetailRedirect() {
 }
 
 export default function CampaignDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const isRoundtable = usePathname().startsWith(`${ROUNDTABLE_PATH}/`);
   const { isSuperAdmin } = useAuth();
-  return isSuperAdmin ? <SuperAdminCampaignDetailPage /> : <NormalUserCampaignDetailRedirect />;
+  return isSuperAdmin || isRoundtable
+    ? <CampaignDetailView key={id} campaignId={id} isRoundtable={isRoundtable} />
+    : <NormalUserCampaignDetailRedirect />;
 }

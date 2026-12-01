@@ -3,7 +3,7 @@ import { revokeAutocallSession } from "@/lib/auth";
 
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Phone,
@@ -30,6 +30,7 @@ import {
   ClipboardList,
   Loader2,
   X,
+  createLucideIcon,
   type LucideIcon,
 } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -45,8 +46,9 @@ import { SupernizoMark } from "@/components/brand/SupernizoMark";
 import { SupernizoWordmark } from "@/components/brand/SupernizoWordmark";
 import { toast } from "sonner";
 import { getDailyDealBellMedia } from "@/lib/dealBellMedia";
+import { CAMPAIGN_KIND_QUERY_PARAM, CAMPAIGN_UPLOAD_PATH, ROUNDTABLE_PATH } from "@/lib/campaignNavigation";
 
-type SidebarNavItem = {
+type SidebarLink = {
   name: string;
   normalLabel?: string;
   href: string;
@@ -58,12 +60,33 @@ type SidebarNavItem = {
   submissionViewerOnly?: boolean;
 };
 
+type SidebarNavItem = SidebarLink & { children?: SidebarLink[] };
+
+const roundtableShoulders = "M9.6 7.2a3.8 3.8 0 0 1 4.8 0";
+const RoundtableIcon = createLucideIcon("Roundtable", [
+  ["circle", { cx: "12", cy: "12", r: "3.2", key: "table" }],
+  ["path", { d: roundtableShoulders, key: "top-shoulders" }],
+  ["path", { d: roundtableShoulders, transform: "rotate(120 12 12)", key: "right-shoulders" }],
+  ["path", { d: roundtableShoulders, transform: "rotate(240 12 12)", key: "left-shoulders" }],
+  ["circle", { cx: "12", cy: "3.5", r: "1.45", fill: "currentColor", stroke: "none", key: "top-head" }],
+  ["circle", { cx: "19.36", cy: "16.25", r: "1.45", fill: "currentColor", stroke: "none", key: "right-head" }],
+  ["circle", { cx: "4.64", cy: "16.25", r: "1.45", fill: "currentColor", stroke: "none", key: "left-head" }],
+]);
+
 const navItems: SidebarNavItem[] = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { name: "Autocall", href: "/autocall", icon: Phone },
-  { name: "Campaigns", normalLabel: "Conferences", href: "/campaigns", icon: Rocket },
-  { name: "New Campaign", href: "/campaigns/new", icon: Plus, superOnly: true },
-  { name: "Upload Campaign", href: "/campaigns/upload", icon: Upload, superOnly: true },
+  {
+    name: "Campaigns",
+    normalLabel: "Conferences",
+    href: "/campaigns",
+    icon: Rocket,
+    children: [
+      { name: "New Campaign", href: "/campaigns/new", icon: Plus, superOnly: true },
+      { name: "Upload Campaign", href: CAMPAIGN_UPLOAD_PATH, icon: Upload, superOnly: true },
+    ],
+  },
+  { name: "Roundtable", href: ROUNDTABLE_PATH, icon: RoundtableIcon },
   // { name: "Completed", href: "/completed", icon: CheckCircle },
   { name: "CS Database", normalLabel: "CS Database", href: "/leads", icon: Database },
   { name: "My Leads", href: "/my-leads", icon: UserRound, normalOnly: true },
@@ -103,6 +126,9 @@ type SidebarProps = {
 
 export function Sidebar({ isExpanded, onHoverChange }: SidebarProps) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const isRoundtableUpload = pathname === CAMPAIGN_UPLOAD_PATH && searchParams.get(CAMPAIGN_KIND_QUERY_PARAM) === "roundtable";
+  const activePath = isRoundtableUpload ? ROUNDTABLE_PATH : pathname;
   const router = useRouter();
   const { persona } = usePersona();
   const { isCeo, isSuperAdmin, user } = useAuth();
@@ -138,19 +164,32 @@ export function Sidebar({ isExpanded, onHoverChange }: SidebarProps) {
     () => getDailyDealBellMedia(user?.id || user?.username),
     [user?.id, user?.username]
   );
-  const visibleNavItems = (isBusiness ? [...businessNavItems, { name: "Autocall", href: "/autocall", icon: Phone }] : navItems)
-    .filter((item) => {
-      if (item.href === "/autocall") return canAccessAutocall(user);
-      if (isBusiness) return true;
-      if (item.submissionViewerOnly) return !isSuperAdmin && (isCeo || isManager);
-      if (isSuperAdmin) {
-        return item.href !== "/dashboard" && !item.normalOnly && !item.managerOnly && !item.ceoOnly;
-      }
-      if (isCeo) return !item.superOnly && !item.managerOnly;
-      if (item.superOnly || item.ceoOnly) return false;
-      if (item.managerOnly) return isManager;
-      return true;
-    });
+  const canShowNavItem = (item: SidebarLink) => {
+    if (item.href === "/autocall") return canAccessAutocall(user);
+    if (item.href === ROUNDTABLE_PATH) return persona === "sales" && availablePersonas.includes("sales");
+    if (isBusiness) return true;
+    if (item.submissionViewerOnly) return !isSuperAdmin && (isCeo || isManager);
+    if (isSuperAdmin) {
+      return item.href !== "/dashboard" && !item.normalOnly && !item.managerOnly && !item.ceoOnly;
+    }
+    if (isCeo) return !item.superOnly && !item.managerOnly;
+    if (item.superOnly || item.ceoOnly) return false;
+    if (item.managerOnly) return isManager;
+    return true;
+  };
+  const toNavLink = (item: SidebarLink) => ({
+    href: item.href,
+    name: isSuperAdmin || item.ceoOnly ? item.name : item.normalLabel ?? item.name,
+    icon: item.icon,
+    isActive: activePath === item.href || (item.href === ROUNDTABLE_PATH && activePath.startsWith(`${ROUNDTABLE_PATH}/`)),
+  });
+  const workspaceNavItems: SidebarNavItem[] = isBusiness
+    ? [...businessNavItems, { name: "Autocall", href: "/autocall", icon: Phone }]
+    : navItems;
+  const visibleNavItems = workspaceNavItems.filter(canShowNavItem).map((item) => ({
+    ...toNavLink(item),
+    children: item.children?.filter(canShowNavItem).map(toNavLink),
+  }));
 
   const handleSignOut = async () => {
     try {
@@ -227,23 +266,47 @@ export function Sidebar({ isExpanded, onHoverChange }: SidebarProps) {
 
       {/* 1. Navigation Items (Scrollable if needed) */}
       <nav
+        aria-label="Main navigation"
         className={`scrollbar-hide min-w-0 flex-1 overflow-y-auto overflow-x-hidden pt-2 transition-[margin] duration-300 ${
           isExpanded ? "-mx-4" : "-mx-6"
         }`}
       >
-        {visibleNavItems.map((item, index) => {
-          const isActive = pathname === item.href;
-          return (
-            <motion.div
-              key={item.name}
+        <ul>
+          {visibleNavItems.map((item, index) => (
+            <motion.li
+              key={item.href}
               initial={{ opacity: 0, x: -20 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: 0.1 * index }}
             >
-              <SidebarNavItem href={item.href} label={isSuperAdmin || item.ceoOnly ? item.name : item.normalLabel ?? item.name} icon={item.icon} isActive={isActive} expanded={isExpanded} activeIndicatorId="sidebar-active-bar" />
-            </motion.div>
-          );
-        })}
+              <SidebarNavItem
+                href={item.href}
+                label={item.name}
+                icon={item.icon}
+                isActive={item.isActive}
+                expanded={isExpanded}
+                activeIndicatorId="sidebar-active-bar"
+              />
+              {item.children?.length ? (
+                <ul className={`border-l border-white/20 ${isExpanded ? "ml-9" : "mx-3"}`}>
+                  {item.children.map((child) => (
+                    <li key={child.href}>
+                      <SidebarNavItem
+                        href={child.href}
+                        label={child.name}
+                        icon={child.icon}
+                        isActive={child.isActive}
+                        expanded={isExpanded}
+                        compact
+                        activeIndicatorId="sidebar-active-bar"
+                      />
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </motion.li>
+          ))}
+        </ul>
         {canSwitchWorkspace ? (
           <div className="mt-4 border-t border-white/10 pt-4">
             <p
@@ -417,11 +480,7 @@ export function Sidebar({ isExpanded, onHoverChange }: SidebarProps) {
     </motion.aside>
     <MobileNavigation
       title={isBusiness ? `${businessLabel} Workspace` : `${personaLabel} Workspace`}
-      items={visibleNavItems.map((item) => ({
-        ...item,
-        name: isSuperAdmin || item.ceoOnly ? item.name : item.normalLabel ?? item.name,
-        isActive: pathname === item.href,
-      }))}
+      items={visibleNavItems}
       accountHref={isSuperAdmin ? "/choose-persona" : "/profile"}
       accountLabel={isSuperAdmin ? "Workspaces" : user?.fullName?.trim() || user?.username || "Profile"}
       onSignOut={handleSignOut}
