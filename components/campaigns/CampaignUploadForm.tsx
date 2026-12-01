@@ -241,7 +241,7 @@ export default function CampaignUploadForm({ playground = false, onUploaded, onB
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <Link
-              href={playground ? "/playground" : "/dashboard"}
+              href={playground ? "/playground/campaigns" : "/dashboard"}
               className="inline-flex items-center text-xs font-medium text-zinc-400 transition-colors hover:text-zinc-950"
             >
               <ArrowLeft className="mr-2 h-3 w-3" />

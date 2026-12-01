@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, useEffect } from "react";
 import { motion } from "framer-motion";
 import { ArrowRight, FilePenLine, KeyRound, MonitorDot, UserRoundMinus, Workflow, type LucideIcon } from "lucide-react";
 import { WebhooksLogoIcon } from "@phosphor-icons/react/dist/csr/WebhooksLogo";
@@ -106,11 +106,17 @@ function SettingsContent() {
   const searchParams = useSearchParams();
   const requestedSection = parseSettingsSection(searchParams.get("section"));
   const activeSection = requestedSection === "automated-outreach" ? "outreach" : requestedSection;
+  useEffect(() => {
+    if (requestedSection === "playground") router.replace("/playground/mail-webhooks");
+  }, [requestedSection, router]);
+
   const statusMailGroup = requestedSection === "automated-outreach" || searchParams.get("department") === "status-outreach";
 
   const navigateToSection = (section: SettingsSection) => {
     router.push(buildSettingsHref(searchParams.toString(), section), { scroll: false });
   };
+
+  if (requestedSection === "playground") return null;
 
   return (
     <AdminPanelShell>
@@ -126,16 +132,16 @@ function SettingsContent() {
           </div>
         </motion.div>
 
-        {activeSection === "playground" || activeSection === "outreach" || activeSection === "whatsapp" || activeSection === "credentials" ? (
+        {activeSection === "outreach" || activeSection === "whatsapp" || activeSection === "credentials" ? (
           <div className="space-y-4">
-            <nav aria-label="Outreach configuration" className="grid gap-1 rounded-xl border border-slate-200 bg-white p-1 sm:grid-cols-4">
-              {(["outreach", "playground", "whatsapp", "credentials"] as const).map(section => (
+            <nav aria-label="Outreach configuration" className="grid gap-1 rounded-xl border border-slate-200 bg-white p-1 sm:grid-cols-3">
+              {(["outreach", "whatsapp", "credentials"] as const).map(section => (
                 <Link key={section} href={buildSettingsHref(searchParams.toString(), section)} aria-current={activeSection === section ? "page" : undefined} className={`flex h-11 items-center justify-center rounded-lg px-3 text-sm font-semibold transition-colors ${activeSection === section ? "bg-blue-600 text-white shadow-sm shadow-blue-200" : "text-slate-600 hover:bg-blue-50 hover:text-blue-700"}`}>
-                  {section === "playground" ? "Playground" : section === "outreach" ? "Mail webhook" : section === "whatsapp" ? "WhatsApp outreach" : "Credentials"}
+                  {section === "outreach" ? "Mail webhook" : section === "whatsapp" ? "WhatsApp outreach" : "Credentials"}
                 </Link>
               ))}
             </nav>
-            {activeSection === "playground" ? <OutreachMailWebhookSettings key="playground" playground onBack={() => navigateToSection(null)} /> : activeSection === "outreach" ? <OutreachMailWebhookSettings key={statusMailGroup ? "status-outreach" : "sales"} initialDepartment={statusMailGroup ? "status-outreach" : "sales"} onBack={() => navigateToSection(null)} /> : activeSection === "whatsapp" ? <OutreachWhatsAppSettings onBack={() => navigateToSection(null)} /> : <OutreachCredentialSettings onBack={() => navigateToSection(null)} />}
+            {activeSection === "outreach" ? <OutreachMailWebhookSettings key={statusMailGroup ? "status-outreach" : "sales"} initialDepartment={statusMailGroup ? "status-outreach" : "sales"} onBack={() => navigateToSection(null)} /> : activeSection === "whatsapp" ? <OutreachWhatsAppSettings onBack={() => navigateToSection(null)} /> : <OutreachCredentialSettings onBack={() => navigateToSection(null)} />}
           </div>
         ) : activeSection === "opt-out" ? (
           <MarketingOptOutSettings onBack={() => navigateToSection(null)} />

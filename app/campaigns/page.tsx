@@ -363,7 +363,7 @@ function SuperAdminCampaignsPage() {
   const [contentSummaryByCampaign, setContentSummaryByCampaign] = useState<
     Record<string, CampaignContentSummary>
   >({});
-  const { persona } = usePersona();
+  const { persona, setPersona } = usePersona();
   const { isSuperAdmin, session } = useAuth();
   const filterPanelRef = useRef<HTMLDivElement | null>(null);
   const categoryListRef = useRef<HTMLDivElement | null>(null);
@@ -1287,7 +1287,13 @@ function SuperAdminCampaignsPage() {
   return (
     <div className="font-sans flex h-[calc(100dvh-3rem)] min-h-0 flex-col overflow-hidden bg-transparent p-1">
       <CampaignPageHeader title={playground ? "Playground" : "Campaigns"} description={playground ? "Manage and track your Playground campaigns" : "Manage and track your lead generation workflows"}>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {playground && <label className="flex items-center gap-2 text-sm text-zinc-600">
+            Department
+            <select aria-label="Playground department" value={persona === "ceo" ? "sales" : persona} onChange={event => setPersona(event.target.value as "sales" | "delegate-sales" | "delegates" | "production")} className="h-10 rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900">
+              <option value="sales">Sales</option><option value="delegate-sales">Delegate Sales</option><option value="delegates">Delegate</option><option value="production">Production</option>
+            </select>
+          </label>}
           <div ref={filterPanelRef} className="relative">
             <Button
               type="button"

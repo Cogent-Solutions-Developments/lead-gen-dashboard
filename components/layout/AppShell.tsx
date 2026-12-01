@@ -41,6 +41,8 @@ function isSuperOnlyPath(pathname: string) {
 function isAdminAreaPath(pathname: string) {
   return (
     pathname.startsWith("/admin") ||
+    pathname === "/playground" ||
+    pathname.startsWith("/playground/") ||
     pathname === "/replies" ||
     pathname === "/settings" ||
     pathname.startsWith("/settings/")

@@ -6,6 +6,8 @@ import { motion } from "framer-motion";
 import { useState } from "react";
 import {
   CalendarDays,
+  Rocket,
+  Webhook,
   ClipboardCheck,
   BrainCircuit,
   ClipboardList,
@@ -112,6 +114,13 @@ const intelligenceTabs = [
   { name: "Admin Panel", href: "/admin", icon: ShieldCheck, match: () => false },
 ];
 
+const playgroundTabs = [
+  { name: "Dashboard", href: "/playground", icon: LayoutDashboard, match: (path: string) => path === "/playground" },
+  { name: "Campaigns", href: "/playground/campaigns", icon: Rocket, match: (path: string) => path === "/playground/campaigns" || path.startsWith("/playground/campaigns/") },
+  { name: "Mail webhooks", href: "/playground/mail-webhooks", icon: Webhook, match: (path: string) => path === "/playground/mail-webhooks" },
+  { name: "Admin Panel", href: "/admin", icon: ShieldCheck, match: () => false },
+];
+
 export function AdminPanelShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -127,6 +136,7 @@ export function AdminPanelShell({ children }: { children: React.ReactNode }) {
 
   const visibleTabs = isManager
     ? adminTabs.filter((item) => item.href === "/admin/user-performance")
+    : pathname.startsWith("/playground") ? playgroundTabs
     : pathname.startsWith("/admin/lead-intelligence") ? intelligenceTabs : adminTabs;
 
   const handleSignOut = async () => {
@@ -182,7 +192,7 @@ export function AdminPanelShell({ children }: { children: React.ReactNode }) {
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: 0.05 * index }}
               >
-                <SidebarNavItem href={item.href} label={item.name} icon={item.icon} isActive={isActive} expanded={sidebarExpanded} compact={!pathname.startsWith("/admin/lead-intelligence")} activeIndicatorId="admin-sidebar-active-bar" />
+                <SidebarNavItem href={item.href} label={item.name} icon={item.icon} isActive={isActive} expanded={sidebarExpanded} compact={!pathname.startsWith("/admin/lead-intelligence") && !pathname.startsWith("/playground")} activeIndicatorId="admin-sidebar-active-bar" />
               </motion.div>
             );
           })}
@@ -239,7 +249,7 @@ export function AdminPanelShell({ children }: { children: React.ReactNode }) {
       </motion.aside>
 
       <MobileNavigation
-        title={isManager ? "Manager Panel" : pathname.startsWith("/admin/lead-intelligence") ? "Status Outreach" : "Admin Panel"}
+        title={isManager ? "Manager Panel" : pathname.startsWith("/playground") ? "Playground" : pathname.startsWith("/admin/lead-intelligence") ? "Status Outreach" : "Admin Panel"}
         items={visibleTabs.map((item) => ({ ...item, isActive: item.match(pathname) }))}
         accountHref="/choose-persona"
         accountLabel={user?.username || "Workspaces"}

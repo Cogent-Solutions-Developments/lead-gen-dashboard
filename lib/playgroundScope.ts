@@ -14,7 +14,7 @@ export function playgroundApiUrl(url: string, pathname: string, search = ""): st
 
 export function playgroundHref(href: string): string {
   if (typeof window !== "undefined" && window.location.pathname.startsWith("/playground")) {
-    return href.replace(/^\/campaigns(?=\/|\?|$)/, "/playground/campaigns").replace(/^\/playground\/campaigns(?=\?|$)/, "/playground");
+    return href.replace(/^\/campaigns(?=\/|\?|$)/, "/playground/campaigns");
   }
   return href;
 }

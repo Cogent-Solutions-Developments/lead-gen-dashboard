@@ -1,1 +1,5 @@
-export { default } from "@/app/campaigns/page";
+import { PlaygroundDashboard } from "@/components/playground/PlaygroundDashboard";
+
+export default function PlaygroundPage() {
+  return <PlaygroundDashboard />;
+}

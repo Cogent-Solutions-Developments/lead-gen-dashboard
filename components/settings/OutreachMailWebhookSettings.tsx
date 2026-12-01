@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { motion } from "framer-motion";
-import { CheckCircle2, Loader2, PauseCircle, Pencil, PlayCircle, RefreshCw, RotateCw, Trash2, Webhook } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Loader2, PauseCircle, Pencil, PlayCircle, RefreshCw, RotateCw, Trash2, Webhook } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -276,11 +276,11 @@ export function OutreachMailWebhookSettings({ onBack, initialDepartment = "sales
       <Card className="p-6">
         <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
           <div>
-            <SettingsBackButton onClick={onBack} />
+            {playground ? <Button type="button" variant="ghost" onClick={onBack} className="mb-4 -ml-3 h-9 text-slate-600"><ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />Playground</Button> : <SettingsBackButton onClick={onBack} />}
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-100"><Webhook className="h-5 w-5 text-blue-600" /></div>
               <div>
-                <p className="mb-1 text-xs font-medium text-slate-400">{playground ? "Settings / Outreach Configuration / Playground" : "Settings / Outreach Configuration / Mail webhook"}</p>
+                <p className="mb-1 text-xs font-medium text-slate-400">{playground ? "Playground / Mail webhooks" : "Settings / Outreach Configuration / Mail webhook"}</p>
                 <h2 className="font-semibold text-slate-900">{playground ? "Playground mail webhooks" : "Mail webhook"}</h2>
                 <p className="text-sm text-slate-500">{playground ? "Playground-only Make.com email webhooks" : "Manage Make.com mail delivery webhooks by department"}</p>
               </div>
