@@ -6,7 +6,6 @@ import { motion } from "framer-motion";
 import { useState } from "react";
 import {
   CalendarDays,
-  Megaphone,
   Inbox,
   Webhook,
   ClipboardCheck,
@@ -32,7 +31,6 @@ import { MobileNavigation } from "@/components/layout/MobileNavigation";
 import { SupernizoMark } from "@/components/brand/SupernizoMark";
 import { SupernizoWordmark } from "@/components/brand/SupernizoWordmark";
 import { revokeAutocallSession, clearAuthSession, isCeoRole, isManagerRole } from "@/lib/auth";
-import { PLAYGROUND_DEPARTMENTS } from "@/lib/playgroundScope";
 import { clearPersona } from "@/lib/persona";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
@@ -118,12 +116,7 @@ const intelligenceTabs = [
 
 const playgroundTabs = [
   { name: "Dashboard", href: "/playground", icon: LayoutDashboard, match: (path: string) => path === "/playground" },
-  ...PLAYGROUND_DEPARTMENTS.map(department => ({
-    name: department.label,
-    href: department.href,
-    icon: { sales: BarChart3, delegate_sales: Megaphone, delegate: Handshake, production: Factory }[department.key],
-    match: (path: string) => path === department.href || path.startsWith(department.href + "/"),
-  })),
+  { name: "Playground", href: "/playground/campaigns", icon: BarChart3, match: (path: string) => path === "/playground/campaigns" || path.startsWith("/playground/campaigns/") },
   { name: "Mail webhooks", href: "/playground/mail-webhooks", icon: Webhook, match: (path: string) => path === "/playground/mail-webhooks" },
   { name: "Inbox Testing", href: "/playground/inbox-testing", icon: Inbox, match: (path: string) => path === "/playground/inbox-testing" },
   { name: "Admin Panel", href: "/admin", icon: ShieldCheck, match: () => false },

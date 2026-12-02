@@ -1,7 +1,7 @@
 "use client";
 
 import { PlaygroundUploadDialog } from "@/components/playground/PlaygroundUploadDialog";
-import { getPlaygroundDepartment, playgroundHref } from "@/lib/playgroundScope";
+import { playgroundHref } from "@/lib/playgroundScope";
 import { CampaignListHeader, campaignListShellClassName, CampaignPageHeader } from "@/components/campaigns/CampaignListPresentation";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -364,8 +364,7 @@ function SuperAdminCampaignsPage() {
     Record<string, CampaignContentSummary>
   >({});
   const { persona: storedPersona } = usePersona();
-  const playgroundDepartment = getPlaygroundDepartment(pathname);
-  const persona = playgroundDepartment?.persona ?? storedPersona;
+  const persona = playground ? "sales" : storedPersona;
   const { isSuperAdmin, session } = useAuth();
   const filterPanelRef = useRef<HTMLDivElement | null>(null);
   const categoryListRef = useRef<HTMLDivElement | null>(null);
@@ -1288,7 +1287,7 @@ function SuperAdminCampaignsPage() {
 
   return (
     <div className="font-sans flex h-[calc(100dvh-3rem)] min-h-0 flex-col overflow-hidden bg-transparent p-1">
-      <CampaignPageHeader title={playgroundDepartment ? `${playgroundDepartment.label} Playground` : playground ? "Playground" : "Campaigns"} description={playground ? "Manage and track your Playground campaigns" : "Manage and track your lead generation workflows"}>
+      <CampaignPageHeader title={playground ? "Playground" : "Campaigns"} description={playground ? "Manage and track your Playground campaigns" : "Manage and track your lead generation workflows"}>
         <div className="flex flex-wrap items-center gap-3">
           <div ref={filterPanelRef} className="relative">
             <Button

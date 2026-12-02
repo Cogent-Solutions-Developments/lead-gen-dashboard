@@ -134,7 +134,8 @@ export type {
 } from "@/lib/api";
 
 const pickModule = (persona?: Persona) => {
-  const selected = persona ?? getStoredPersona() ?? personaForRole(getStoredAuthSession()?.user.role) ?? getPersona();
+  const selected = typeof window !== "undefined" && window.location.pathname.startsWith("/playground")
+    ? "sales" : persona ?? getStoredPersona() ?? personaForRole(getStoredAuthSession()?.user.role) ?? getPersona();
   if (selected === "delegate-sales") return delegateSales;
   if (selected === "delegates") return delegates;
   if (selected === "production") return production;

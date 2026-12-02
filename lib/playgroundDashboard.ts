@@ -11,14 +11,9 @@ export type PlaygroundCounts = {
   failed: number;
   activeWebhooks: number;
 };
-export type PlaygroundDepartment = PlaygroundCounts & {
-  department: "sales" | "delegate_sales" | "delegate" | "production";
-  label: string;
-};
 export type PlaygroundSummary = {
   generatedAt: string;
   totals: PlaygroundCounts;
-  departments: PlaygroundDepartment[];
 };
 
 export async function getPlaygroundSummary(signal: AbortSignal): Promise<PlaygroundSummary> {

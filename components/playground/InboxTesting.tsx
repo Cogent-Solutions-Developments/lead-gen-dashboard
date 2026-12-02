@@ -169,7 +169,7 @@ export function InboxTesting() {
           <label className="space-y-2 text-sm font-medium text-zinc-700">Webhook<select aria-label="Webhook" className={selectClassName} value={webhookId} onChange={event => setWebhookId(event.target.value)} required>
             <option value="">Select a webhook</option>
             {(["playground", "normal"] as const).map(flow => <optgroup key={flow} label={flow === "playground" ? "Playground / warm-up" : "Normal campaigns"}>
-              {overview.webhooks.filter(row => row.campaignPurpose === flow).map(row => <option key={row.id} value={row.id}>{row.name} · {row.departmentLabel}{row.isActive ? "" : " (inactive)"}</option>)}
+              {overview.webhooks.filter(row => row.campaignPurpose === flow).map(row => <option key={row.id} value={row.id}>{row.name}{row.campaignPurpose === "normal" ? ` · ${row.departmentLabel}` : ""}{row.isActive ? "" : " (inactive)"}</option>)}
             </optgroup>)}
           </select></label>
         </div>
@@ -196,7 +196,7 @@ export function InboxTesting() {
     {test && !showForm && <section aria-label="Test results">
       <div className="rounded-2xl border border-zinc-200 bg-white px-6 py-5">
         <div className="flex flex-wrap items-start justify-between gap-3"><h2 className="min-w-0 break-words text-lg font-semibold text-zinc-900">{test.subject}</h2><Button variant="outline" disabled={busy} onClick={() => setDeleteTarget({ id: test.id, subject: test.subject })} className="h-9 border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700"><Trash2 className="h-4 w-4" />Delete test</Button></div>
-        <p className="mt-1 text-sm text-zinc-500">{test.webhook?.name || "Removed webhook"} · {test.webhook?.campaignPurpose === "playground" ? "Playground" : "Normal"} · {test.webhook?.departmentLabel}</p>
+        <p className="mt-1 text-sm text-zinc-500">{test.webhook?.name || "Removed webhook"} · {test.webhook?.campaignPurpose === "playground" ? "Playground" : `Normal · ${test.webhook?.departmentLabel}`}</p>
         <p className="mt-1 text-xs text-zinc-400">{new Date(test.createdAt).toLocaleString()}</p>
         {!activeWebhook && <p role="status" className="mt-3 text-sm text-amber-700">The selected webhook is inactive or deleted. Activate it in its mail webhook list before sending.</p>}
         <p className="mt-3 text-xs leading-5 text-zinc-500">Sent confirms the delivery callback. Check the recipient inbox for placement. Queued emails follow the existing campaign sending schedule.</p>

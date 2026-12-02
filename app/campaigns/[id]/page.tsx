@@ -1,6 +1,6 @@
 "use client";
 
-import { getPlaygroundDepartment, playgroundHref } from "@/lib/playgroundScope";
+import { playgroundHref } from "@/lib/playgroundScope";
 import { EmailSequenceTemplateEditor } from "@/components/campaigns/EmailSequenceTemplateEditor";
 
 import { LeadSheetPanel, LeadSheetFilterButtons, leadSheetToolbarClassName } from "@/components/leads/LeadSheetPresentation";
@@ -1382,7 +1382,7 @@ function SuperAdminCampaignDetailPage() {
   const params = useParams<{ id: string }>();
   const campaignId = params.id;
   const { persona: storedPersona } = usePersona();
-  const persona = getPlaygroundDepartment(pathname)?.persona ?? storedPersona;
+  const persona = playground ? "sales" : storedPersona;
   const { isSuperAdmin } = useAuth();
   const canManageLeadActions = isSuperAdmin;
   const api = useMemo(() => getApiKeyClient(persona), [persona]);
