@@ -7,6 +7,7 @@ import { useState } from "react";
 import {
   CalendarDays,
   Megaphone,
+  Inbox,
   Webhook,
   ClipboardCheck,
   BrainCircuit,
@@ -124,6 +125,7 @@ const playgroundTabs = [
     match: (path: string) => path === department.href || path.startsWith(department.href + "/"),
   })),
   { name: "Mail webhooks", href: "/playground/mail-webhooks", icon: Webhook, match: (path: string) => path === "/playground/mail-webhooks" },
+  { name: "Inbox Testing", href: "/playground/inbox-testing", icon: Inbox, match: (path: string) => path === "/playground/inbox-testing" },
   { name: "Admin Panel", href: "/admin", icon: ShieldCheck, match: () => false },
 ];
 

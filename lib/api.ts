@@ -647,6 +647,7 @@ export type MailWebhookDepartment = OutreachDepartment | "status-outreach";
 
 export type DepartmentMailWebhook = {
   id: string;
+  campaignPurpose?: "normal" | "playground";
   department: MailWebhookDepartment;
   departmentLabel: string;
   name: string;
@@ -2560,6 +2561,14 @@ export async function updateDepartmentMailWebhook(
   const { data } = await apiClient.patch<DepartmentMailWebhookMutationResponse>(
     `/api/admin/settings/outreach/mail-webhooks/${encodeURIComponent(webhookId)}`,
     body
+  );
+  return data;
+}
+
+export async function moveDepartmentMailWebhook(webhookId: string, targetPurpose: "normal" | "playground", department?: MailWebhookDepartment) {
+  const { data } = await apiClient.post<DepartmentMailWebhookMutationResponse & { movedEntries: number }>(
+    `/api/admin/settings/outreach/mail-webhooks/${encodeURIComponent(webhookId)}/move`,
+    { targetPurpose, ...(department ? { department } : {}) }
   );
   return data;
 }

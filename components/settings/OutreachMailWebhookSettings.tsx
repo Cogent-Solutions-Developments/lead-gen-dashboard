@@ -2,18 +2,20 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { motion } from "framer-motion";
-import { ArrowLeft, CheckCircle2, Loader2, PauseCircle, Pencil, PlayCircle, RefreshCw, RotateCw, Trash2, Webhook } from "lucide-react";
+import { ArrowLeft, ArrowRightLeft, CheckCircle2, Loader2, PauseCircle, Pencil, PlayCircle, RefreshCw, RotateCw, Trash2, Webhook } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { OutreachDeliverySettings } from "@/components/automated-outreach/OutreachDeliverySettings";
+import { MoveWebhookDialog } from "@/components/settings/MoveWebhookDialog";
 import { SettingsBackButton } from "@/components/settings/SettingsBackButton";
 import {
   createDepartmentMailWebhook,
   deleteDepartmentMailWebhook,
   listDepartmentMailWebhooks,
   updateDepartmentMailWebhook,
+  moveDepartmentMailWebhook,
   type DepartmentMailWebhook,
   type DepartmentMailWebhookDepartmentSummary,
   type MailWebhookDepartment,
@@ -146,6 +148,7 @@ export function OutreachMailWebhookSettings({ onBack, initialDepartment = "sales
   const [busyWebhookId, setBusyWebhookId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DepartmentMailWebhook | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [moveTarget, setMoveTarget] = useState<DepartmentMailWebhook | null>(null);
   const [renameTarget, setRenameTarget] = useState<DepartmentMailWebhook | null>(null);
   const [renameValue, setRenameValue] = useState("");
   const [renaming, setRenaming] = useState(false);
@@ -256,6 +259,20 @@ export function OutreachMailWebhookSettings({ onBack, initialDepartment = "sales
     }
   };
 
+  const handleMove = async (webhook: DepartmentMailWebhook, department?: MailWebhookDepartment) => {
+    setBusyWebhookId(webhook.id);
+    try {
+      const result = await moveDepartmentMailWebhook(webhook.id, playground ? "normal" : "playground", department);
+      setMoveTarget(null);
+      toast.success(playground ? "Webhook moved to normal campaigns" : "Webhook moved to Playground", {
+        description: result.movedEntries > 1 ? `${result.movedEntries} department entries moved together.` : webhook.name,
+      });
+      await loadConfiguration();
+    } catch (error: unknown) {
+      toast.error("Could not move webhook", { description: getErrorMessage(error) });
+    } finally { setBusyWebhookId(null); }
+  };
+
   const confirmDelete = async () => {
     if (!deleteTarget) return;
     try {
@@ -292,7 +309,7 @@ export function OutreachMailWebhookSettings({ onBack, initialDepartment = "sales
         </div>
 
         <div className="mb-6 rounded-lg border border-blue-200 bg-blue-50/70 p-4 text-sm text-blue-900">
-          <div className="flex items-start gap-3"><RotateCw className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" /><p className="leading-6">If a department has multiple active webhooks, email requests rotate through them sequentially. The same webhook may be used in different departments, but cannot be registered twice in one department.</p></div>
+          <div className="flex items-start gap-3"><RotateCw className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" /><p className="leading-6">If a department has multiple active webhooks, email requests rotate through them sequentially. The same webhook may be used in different departments within one flow, but cannot be registered twice in one department. A webhook URL cannot belong to both normal and Playground flows. Moving a shared URL moves all its department entries together.</p></div>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" role="tablist" aria-label="Mail webhook departments">
@@ -353,6 +370,7 @@ export function OutreachMailWebhookSettings({ onBack, initialDepartment = "sales
                     <td className="px-3 py-3 text-slate-500">{formatDateTime(webhook.lastSelectedAt)}</td>
                     <td className="px-3 py-3"><div className="flex items-center justify-end gap-2">
                       <Button type="button" variant="outline" disabled={busy || deleting || renaming} onClick={() => openRenameDialog(webhook)} aria-label={`Rename ${webhook.name}`} className="h-9 border-slate-300 px-3 text-slate-700"><Pencil className="h-4 w-4" /></Button>
+                      <Button type="button" variant="outline" disabled={busy || deleting || renaming} onClick={() => { if (!playground && webhook.department === "status-outreach") setMoveTarget(webhook); else void handleMove(webhook); }} className="h-9 border-blue-200 text-blue-700"><ArrowRightLeft className="mr-2 h-4 w-4" />{playground ? "Move to normal" : "Move to warm-up"}</Button>
                       <Button type="button" variant="outline" disabled={busy || deleting || renaming} onClick={() => void handleStatusChange(webhook)} className="h-9 border-slate-300 text-slate-700">
                         {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : webhook.isActive ? <PauseCircle className="mr-2 h-4 w-4" /> : <PlayCircle className="mr-2 h-4 w-4" />}{webhook.isActive ? "Deactivate" : "Activate"}
                       </Button>
@@ -366,6 +384,7 @@ export function OutreachMailWebhookSettings({ onBack, initialDepartment = "sales
         </div>
       </Card>
       {selectedDepartment === "status-outreach" && <OutreachDeliverySettings />}
+      {moveTarget && <MoveWebhookDialog webhook={moveTarget} busy={Boolean(busyWebhookId)} onClose={() => { if (!busyWebhookId) setMoveTarget(null); }} onConfirm={department => void handleMove(moveTarget, department)} />}
       <DeleteWebhookDialog target={deleteTarget} busy={deleting} onClose={() => { if (!deleting) setDeleteTarget(null); }} onConfirm={() => void confirmDelete()} />
       <RenameWebhookDialog target={renameTarget} value={renameValue} busy={renaming} onValueChange={setRenameValue} onClose={() => { if (!renaming) { setRenameTarget(null); setRenameValue(""); } }} onConfirm={() => void confirmRename()} />
     </motion.div>

@@ -647,6 +647,8 @@ export const updateDepartmentMailWebhook = sales.updateDepartmentMailWebhook;
 
 export const deleteDepartmentMailWebhook = sales.deleteDepartmentMailWebhook;
 
+export const moveDepartmentMailWebhook = sales.moveDepartmentMailWebhook;
+
 export const listWhatsAppOptOuts: typeof sales.listWhatsAppOptOuts = (...args) =>
   pickModule().listWhatsAppOptOuts(...args);
 
