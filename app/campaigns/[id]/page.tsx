@@ -1,5 +1,6 @@
 "use client";
 
+import { playgroundHref } from "@/lib/playgroundScope";
 import { EmailSequenceTemplateEditor } from "@/components/campaigns/EmailSequenceTemplateEditor";
 
 import { LeadSheetPanel, LeadSheetFilterButtons, leadSheetToolbarClassName } from "@/components/leads/LeadSheetPresentation";
@@ -111,7 +112,7 @@ function BackToCampaignsLink({ campaignId, isRoundtable }: { campaignId: string;
 
   return (
     <Button asChild className="analytics-frost-btn h-9 px-3.5">
-      <Link href={buildCampaignListReturnHref(returnPage, campaignId, isRoundtable ? "roundtable" : undefined)}>
+      <Link href={playgroundHref(buildCampaignListReturnHref(returnPage, campaignId, isRoundtable ? "roundtable" : undefined))}>
         <ArrowLeft className="h-4 w-4" />
         {isRoundtable ? "Back to Roundtable" : "Back to Campaigns"}
       </Link>
@@ -1378,9 +1379,13 @@ async function deleteLeadAttachment(
 }
 
 function CampaignDetailView({ campaignId, isRoundtable }: { campaignId: string; isRoundtable: boolean }) {
-  const whatsappOutreachEnabled = useWhatsAppOutreach();
+  const pathname = usePathname();
+  const playground = pathname.startsWith("/playground");
+  const whatsappEnabled = useWhatsAppOutreach();
+  const whatsappOutreachEnabled = !playground && whatsappEnabled;
   const router = useRouter();
-  const { persona } = usePersona();
+  const { persona: storedPersona } = usePersona();
+  const persona = playground ? "sales" : storedPersona;
   const { isSuperAdmin } = useAuth();
   const canManageLeadActions = isSuperAdmin;
   const api = useMemo(() => getApiKeyClient(persona), [persona]);
@@ -1394,7 +1399,7 @@ function CampaignDetailView({ campaignId, isRoundtable }: { campaignId: string; 
   const [linkedinTemplateBody, setLinkedinTemplateBody] = useState("");
   const [savedLinkedinTemplateBody, setSavedLinkedinTemplateBody] = useState("");
   const [isHeyreachCampaignSaving, setIsHeyreachCampaignSaving] = useState(false);
-  const [activeChannelSetup, setActiveChannelSetup] = useState<"linkedin" | "email" | "followups">("linkedin");
+  const [activeChannelSetup, setActiveChannelSetup] = useState<"linkedin" | "email" | "followups">(playground ? "email" : "linkedin");
   const [leads, setLeads] = useState<Lead[]>([]);
   const [loading, setLoading] = useState(true);
   const [leadFilter, setLeadFilter] = useState<LeadFilterKey>("new");
@@ -3887,7 +3892,7 @@ function CampaignDetailView({ campaignId, isRoundtable }: { campaignId: string; 
                 isConfigured: FOLLOW_UP_STEPS.some((_, index) => Boolean(followUpTemplates[index + 1]?.subject.trim() && followUpTemplates[index + 1]?.body.trim())),
                 configuredLabel: "Configured",
               },
-            ].map((channel) => {
+            ].filter(channel => !playground || channel.id !== "linkedin").map((channel) => {
               const isActive = activeChannelSetup === channel.id;
               return (
                 <button
@@ -3921,7 +3926,7 @@ function CampaignDetailView({ campaignId, isRoundtable }: { campaignId: string; 
           </div>
 
           <div className="p-5">
-            {activeChannelSetup === "linkedin" ? (
+            {!playground && activeChannelSetup === "linkedin" ? (
               <div>
                 <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
                   <div className="flex items-center gap-3">
@@ -4419,7 +4424,7 @@ function CampaignDetailView({ campaignId, isRoundtable }: { campaignId: string; 
                 const canSendLinkedin = leadHasLinkedinProfile(item);
                 const canSendWhatsapp = leadSupportsWhatsappAction(item);
                 const showEmailAction = canSendEmail;
-                const showLinkedinAction = canSendLinkedin;
+                const showLinkedinAction = !playground && canSendLinkedin;
                 const showWhatsappAction = whatsappOutreachEnabled && canSendWhatsapp;
                 const mailStatus = item.approvalStatus === "approved" && canSendEmail
                   ? getLeadMailStatus(item)

@@ -1,5 +1,7 @@
 "use client";
 
+import { PlaygroundUploadDialog } from "@/components/playground/PlaygroundUploadDialog";
+import { playgroundHref } from "@/lib/playgroundScope";
 import { CampaignListHeader, campaignListShellClassName, CampaignPageHeader } from "@/components/campaigns/CampaignListPresentation";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -333,6 +335,8 @@ type CampaignDialogTarget = {
 function CampaignListPage({ isRoundtable }: { isRoundtable: boolean }) {
   const router = useRouter();
   const pathname = usePathname();
+  const playground = pathname.startsWith("/playground");
+  const [uploadOpen, setUploadOpen] = useState(false);
   const searchParams = useSearchParams();
   const initialPage = parseCampaignPageParam(searchParams.get(CAMPAIGN_PAGE_QUERY_PARAM));
   const selectedCampaignId = searchParams.get(CAMPAIGN_SELECTED_QUERY_PARAM);
@@ -371,7 +375,7 @@ function CampaignListPage({ isRoundtable }: { isRoundtable: boolean }) {
     Record<string, CampaignContentSummary>
   >({});
   const { persona: activePersona } = usePersona();
-  const persona = isRoundtable ? "sales" : activePersona;
+  const persona = playground || isRoundtable ? "sales" : activePersona;
   const { isSuperAdmin, session } = useAuth();
   const canGenerateContent = isSuperAdmin && (!isRoundtable || activePersona === "sales");
   const canCloneCampaigns = isSuperAdmin && !isRoundtable;
@@ -393,7 +397,7 @@ function CampaignListPage({ isRoundtable }: { isRoundtable: boolean }) {
       ["preparing", "running", "stopping"].includes(contentGenerationByCampaign[campaign.id]?.status)
     );
   }, [items, contentGenerationByCampaign]);
-  const cacheScope = JSON.stringify([persona, session?.user.id, session?.user.role, session?.accessToken]);
+  const cacheScope = JSON.stringify([playground, persona, session?.user.id, session?.user.role, session?.accessToken]);
   const pageParams = useMemo<CampaignListParams>(() => ({
     status: "all", limit: itemsPerPage, offset: (currentPage - 1) * itemsPerPage,
     campaignKind: persona === "sales" ? (isRoundtable ? "roundtable" : "standard") : undefined,
@@ -1295,10 +1299,10 @@ function CampaignListPage({ isRoundtable }: { isRoundtable: boolean }) {
   return (
     <div className="font-sans flex h-[calc(100dvh-3rem)] min-h-0 flex-col overflow-hidden bg-transparent p-1">
       <CampaignPageHeader
-        title={isRoundtable ? "Roundtable" : "Campaigns"}
-        description={isRoundtable ? "Manage and track roundtable outreach" : "Manage and track your lead generation workflows"}
+        title={playground ? "Playground" : isRoundtable ? "Roundtable" : "Campaigns"}
+        description={playground ? "Manage and track your Playground campaigns" : isRoundtable ? "Manage and track roundtable outreach" : "Manage and track your lead generation workflows"}
       >
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <div ref={filterPanelRef} className="relative">
             <Button
               type="button"
@@ -1481,7 +1485,7 @@ function CampaignListPage({ isRoundtable }: { isRoundtable: boolean }) {
             )}
           </div>
 
-          {isSuperAdmin ? (
+          {isSuperAdmin && playground ? <Button className="btn-sidebar-noise h-10" onClick={() => setUploadOpen(true)}><Plus className="h-4 w-4" /> Upload Campaign</Button> : isSuperAdmin ? (
             <Button asChild className="btn-sidebar-noise h-10">
               <Link href={isRoundtable ? ROUNDTABLE_UPLOAD_HREF : "/campaigns/new"}>
                 {isRoundtable ? <Upload className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
@@ -1491,6 +1495,7 @@ function CampaignListPage({ isRoundtable }: { isRoundtable: boolean }) {
           ) : null}
         </div>
       </CampaignPageHeader>
+      {playground && uploadOpen ? <PlaygroundUploadDialog onClose={() => setUploadOpen(false)} /> : null}
 
       <div className="mt-5 min-h-0 flex-1 pr-1">
         <div className={listShell}>
@@ -1533,7 +1538,7 @@ function CampaignListPage({ isRoundtable }: { isRoundtable: boolean }) {
                 const creatorText = creatorName
                   ? `${isManualUploadCampaign(campaign) ? "Uploaded" : "Created"} by ${creatorName}`
                   : "Creator not recorded";
-                const detailHref = buildCampaignDetailHref(campaign.id, currentPage, isRoundtable ? "roundtable" : undefined);
+                const detailHref = playgroundHref(buildCampaignDetailHref(campaign.id, currentPage, isRoundtable ? "roundtable" : undefined));
                 const contentGenerationState =
                   contentGenerationByCampaign[campaign.id] ||
                   stateFromContentGenerationJob(campaign.contentGenerationJob);
@@ -1886,7 +1891,7 @@ function CampaignListPage({ isRoundtable }: { isRoundtable: boolean }) {
           invalidateCampaignPages();
           setReuseTarget(null);
           toast.success(`Created a new campaign with ${count} leads.`);
-          router.push(buildCampaignDetailHref(id, 1));
+          router.push(playgroundHref(buildCampaignDetailHref(id, 1)));
         }} />}
 
       <CampaignActionDialog

@@ -134,7 +134,8 @@ export type {
 } from "@/lib/api";
 
 const pickModule = (persona?: Persona) => {
-  const selected = persona ?? getStoredPersona() ?? personaForRole(getStoredAuthSession()?.user.role) ?? getPersona();
+  const selected = typeof window !== "undefined" && window.location.pathname.startsWith("/playground")
+    ? "sales" : persona ?? getStoredPersona() ?? personaForRole(getStoredAuthSession()?.user.role) ?? getPersona();
   if (selected === "delegate-sales") return delegateSales;
   if (selected === "delegates") return delegates;
   if (selected === "production") return production;
@@ -652,6 +653,8 @@ export const createDepartmentMailWebhook = sales.createDepartmentMailWebhook;
 export const updateDepartmentMailWebhook = sales.updateDepartmentMailWebhook;
 
 export const deleteDepartmentMailWebhook = sales.deleteDepartmentMailWebhook;
+
+export const moveDepartmentMailWebhook = sales.moveDepartmentMailWebhook;
 
 export const listWhatsAppOptOuts: typeof sales.listWhatsAppOptOuts = (...args) =>
   pickModule().listWhatsAppOptOuts(...args);

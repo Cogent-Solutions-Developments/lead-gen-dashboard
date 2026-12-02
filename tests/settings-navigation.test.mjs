@@ -163,3 +163,12 @@ test("legacy status settings bookmarks open the Status Outreach mail group witho
     assert.doesNotMatch(markup, /href="[^"]*section=automated-outreach"/);
   }
 });
+
+
+test("Outreach Configuration no longer includes the Playground tab", () => {
+  const markup = settingsBrowser("/settings?section=outreach").render();
+  assert.match(markup, /Mail webhook/);
+  assert.match(markup, /WhatsApp outreach/);
+  assert.match(markup, /Credentials/);
+  assert.doesNotMatch(markup, /section=playground|>Playground</);
+});

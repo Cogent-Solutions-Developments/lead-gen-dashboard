@@ -1,3 +1,4 @@
+import { scopePlaygroundRequest } from "@/lib/playgroundScope";
 import axios from "axios";
 import { attachAuthToken } from "@/lib/auth";
 import { getLocalDevNgrokHeaders } from "@/lib/devNgrok";
@@ -30,3 +31,5 @@ apiClient.interceptors.response.use(
     return Promise.reject(error);
   }
 );
+
+apiClient.interceptors.request.use(scopePlaygroundRequest);

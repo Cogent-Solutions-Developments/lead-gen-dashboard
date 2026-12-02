@@ -1,3 +1,4 @@
+import { scopePlaygroundRequest } from "@/lib/playgroundScope";
 import axios, { type AxiosInstance } from "axios";
 import { apiClient } from "./apiClient";
 import { invalidateCampaignPagesAfterMutation } from "./campaignPageCache";
@@ -655,6 +656,7 @@ export type MailWebhookDepartment = OutreachDepartment | "status-outreach";
 
 export type DepartmentMailWebhook = {
   id: string;
+  campaignPurpose?: "normal" | "playground";
   department: MailWebhookDepartment;
   departmentLabel: string;
   name: string;
@@ -2579,6 +2581,14 @@ export async function updateDepartmentMailWebhook(
   return data;
 }
 
+export async function moveDepartmentMailWebhook(webhookId: string, targetPurpose: "normal" | "playground", department?: MailWebhookDepartment) {
+  const { data } = await apiClient.post<DepartmentMailWebhookMutationResponse & { movedEntries: number }>(
+    `/api/admin/settings/outreach/mail-webhooks/${encodeURIComponent(webhookId)}/move`,
+    { targetPurpose, ...(department ? { department } : {}) }
+  );
+  return data;
+}
+
 export async function deleteDepartmentMailWebhook(webhookId: string) {
   const { data } = await apiClient.delete<DeleteDepartmentMailWebhookResponse>(
     `/api/admin/settings/outreach/mail-webhooks/${encodeURIComponent(webhookId)}`
@@ -2848,3 +2858,5 @@ export const api = axios.create({
 
 api.interceptors.request.use(attachAuthToken);
 api.interceptors.response.use(invalidateCampaignPagesAfterMutation);
+
+api.interceptors.request.use(scopePlaygroundRequest);

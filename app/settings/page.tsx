@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, useEffect } from "react";
 import { motion } from "framer-motion";
 import { ArrowRight, FilePenLine, KeyRound, MonitorDot, UserRoundMinus, Workflow, type LucideIcon } from "lucide-react";
 import { WebhooksLogoIcon } from "@phosphor-icons/react/dist/csr/WebhooksLogo";
@@ -106,11 +106,17 @@ function SettingsContent() {
   const searchParams = useSearchParams();
   const requestedSection = parseSettingsSection(searchParams.get("section"));
   const activeSection = requestedSection === "automated-outreach" ? "outreach" : requestedSection;
+  useEffect(() => {
+    if (requestedSection === "playground") router.replace("/playground/mail-webhooks");
+  }, [requestedSection, router]);
+
   const statusMailGroup = requestedSection === "automated-outreach" || searchParams.get("department") === "status-outreach";
 
   const navigateToSection = (section: SettingsSection) => {
     router.push(buildSettingsHref(searchParams.toString(), section), { scroll: false });
   };
+
+  if (requestedSection === "playground") return null;
 
   return (
     <AdminPanelShell>

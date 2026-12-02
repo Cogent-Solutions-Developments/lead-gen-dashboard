@@ -136,14 +136,14 @@ test("Source timeline renders append-only lead edit records", () => {
 });
 
 test("normal upload entry points route to My Leads upload", () => {
-  const uploadPage = read("app/campaigns/upload/page.tsx");
+  const uploadPage = read("components/campaigns/CampaignUploadForm.tsx");
   const quickActions = read("components/dashboard/QuickActions.tsx");
   assert.match(uploadPage, /router\.replace\("\/my-leads\?upload=1"\)/);
   assert.match(quickActions, /normalHref:\s*"\/my-leads\?upload=1"/);
 });
 
 test("admin campaign upload is one continuous, space-efficient form without step UI", () => {
-  const uploadPage = read("app/campaigns/upload/page.tsx");
+  const uploadPage = read("components/campaigns/CampaignUploadForm.tsx");
 
   assert.match(
     uploadPage,
