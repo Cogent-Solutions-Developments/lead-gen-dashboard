@@ -8,6 +8,7 @@ import * as campaignPageCache from "../lib/campaignPageCache.ts";
 const pagePath = new URL("../app/campaigns/page.tsx", import.meta.url);
 const source = ts.createSourceFile("page.tsx", readFileSync(pagePath, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 let fetchInitializer;
+let summaryNormalizer;
 const actionInitializers = new Map([
   ["openDialog", null],
   ["handleDeleteConfirm", null],
@@ -15,6 +16,9 @@ const actionInitializers = new Map([
   ["finishCampaignDeletion", null],
 ]);
 function findInitializers(node) {
+  if (ts.isFunctionDeclaration(node) && node.name?.getText(source) === "normalizeCampaignContentSummary") {
+    summaryNormalizer = node.getText(source);
+  }
   if (ts.isVariableDeclaration(node)) {
     const name = node.name.getText(source);
     if (name === "fetchData") fetchInitializer = node.initializer.getText(source);
@@ -162,4 +166,24 @@ test("force delete keeps the workspace of the campaign selected in Roundtable", 
   assert.equal(context.items.length, 0);
   assert.equal(context.dialogTarget, null);
   assert.equal(campaignPageCache.readCampaignPage("sales:user-1", params), undefined);
+});
+
+test("an incomplete content summary fails before it can enter campaign list state", () => {
+  assert.ok(summaryNormalizer);
+  const legacySummary = { emptyLeadIds: [], total: 1, completed: 1 };
+  const context = { summarizeCampaignContent: () => legacySummary };
+  const code = ts.transpileModule(
+    `${summaryNormalizer}\nglobalThis.normalize = normalizeCampaignContentSummary;`,
+    { compilerOptions: { target: ts.ScriptTarget.ES2022 } },
+  ).outputText;
+  runInNewContext(code, context);
+
+  for (const payload of [null, { total: 1, completed: 0 }, { emptyLeadIds: "lead-1", total: 1, completed: 0 }]) {
+    assert.throws(() => context.normalize(payload), /content summary is unavailable/);
+  }
+  assert.equal(context.normalize({ leads: [] }), legacySummary);
+  const emptyLeadIds = ["lead-1"];
+  const currentSummary = context.normalize({ emptyLeadIds, total: 1, completed: 0 });
+  assert.equal(currentSummary.loaded, true);
+  assert.equal(currentSummary.emptyLeadIds, emptyLeadIds);
 });

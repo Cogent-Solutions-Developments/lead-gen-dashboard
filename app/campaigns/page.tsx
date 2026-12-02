@@ -186,8 +186,13 @@ function summarizeCampaignContent(leads: LeadItem[]): CampaignContentSummary {
 }
 
 function normalizeCampaignContentSummary(response: CampaignContentSummaryResponse): CampaignContentSummary {
-  // Older backends ignore the summary parameter and still return complete leads.
+  if (!response || typeof response !== "object") {
+    throw new Error("Campaign content summary is unavailable.");
+  }
   if ("leads" in response) return summarizeCampaignContent(response.leads || []);
+  if (!Array.isArray(response.emptyLeadIds) || !Number.isFinite(response.total) || !Number.isFinite(response.completed)) {
+    throw new Error("Campaign content summary is unavailable.");
+  }
   return { ...response, loading: false, loaded: true, error: null };
 }
 
