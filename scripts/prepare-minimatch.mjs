@@ -9,7 +9,7 @@ const require = createRequire(import.meta.url);
 const packagePath = fileURLToPath(new URL("../node_modules/minimatch/package.json", import.meta.url));
 if (fs.existsSync(packagePath)) {
   const { version } = JSON.parse(fs.readFileSync(packagePath, "utf8"));
-  if (version !== "11.0.1") {
+  if (version !== "11.0.10") {
     throw new Error(`Review the ESLint minimatch compatibility fix for version ${version}.`);
   }
 

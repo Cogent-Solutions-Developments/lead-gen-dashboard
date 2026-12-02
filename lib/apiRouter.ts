@@ -202,8 +202,14 @@ export function listCampaigns(params: sales.CampaignListParams, persona?: Person
 export const createCampaign: typeof sales.createCampaign = (...args) =>
   pickModule().createCampaign(...args);
 
-export const createCampaignFromUpload: typeof sales.createCampaignFromUpload = (...args) =>
-  pickModule().createCampaignFromUpload(...args);
+export async function createCampaignFromUpload(payload: sales.UploadCampaignRequest | sales.RoundtableUploadRequest, persona?: Persona) {
+  const campaignApi = pickModule(persona);
+  if ("campaignKind" in payload) {
+    if (campaignApi !== sales) throw new Error("Roundtable uploads are available in Sales only.");
+    return sales.createCampaignFromUpload(payload);
+  }
+  return campaignApi.createCampaignFromUpload(payload);
+}
 
 export const validateLeadTemplateUpload: typeof sales.validateLeadTemplateUpload = (...args) =>
   pickModule().validateLeadTemplateUpload(...args);
@@ -327,7 +333,7 @@ export function createCampaignFromUploadForPersona(
   persona: DepartmentPersona,
   payload: sales.UploadCampaignRequest
 ): ReturnType<typeof sales.createCampaignFromUpload> {
-  return pickModule(persona).createCampaignFromUpload(payload);
+  return createCampaignFromUpload(payload, persona);
 }
 
 export function validateLeadTemplateUploadForPersona(
@@ -607,17 +613,17 @@ export const startOutreach: typeof sales.startOutreach = (...args) =>
 export const exportCampaignCsvUrl: typeof sales.exportCampaignCsvUrl = (...args) =>
   pickModule().exportCampaignCsvUrl(...args);
 
-export const stopCampaign: typeof sales.stopCampaign = (...args) =>
-  pickModule().stopCampaign(...args);
+export const stopCampaign = (id: string, persona?: Persona) =>
+  pickModule(persona).stopCampaign(id);
 
 export const cancelCampaignContentGenerationJob: typeof sales.cancelCampaignContentGenerationJob = (...args) =>
   pickModule().cancelCampaignContentGenerationJob(...args);
 
-export const deleteCampaign: typeof sales.deleteCampaign = (...args) =>
-  pickModule().deleteCampaign(...args);
+export const deleteCampaign = (id: string, persona?: Persona) =>
+  pickModule(persona).deleteCampaign(id);
 
-export const forceDeleteCampaign: typeof sales.forceDeleteCampaign = (...args) =>
-  pickModule().forceDeleteCampaign(...args);
+export const forceDeleteCampaign = (id: string, persona?: Persona) =>
+  pickModule(persona).forceDeleteCampaign(id);
 
 export const sendAllCampaignLeads: typeof sales.sendAllCampaignLeads = (...args) =>
   pickModule().sendAllCampaignLeads(...args);

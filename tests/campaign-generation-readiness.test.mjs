@@ -46,7 +46,7 @@ test("actual generation polling refreshes readiness before completion, on pause,
   let edited = { id: "lead1", contentEmail: "Unsaved edit" };
   const saved = { id: "lead1", contentEmail: "" };
   const context = {
-    AbortController, campaignId: "campaign1", canManageLeadActions: true,
+    AbortController, campaignId: "campaign1", canGenerateContent: true,
     contentGenerationQueue: { jobId: "run1" }, selectedLead: saved,
     generationStatus, generationLeadSnapshot, hasLeadContentEdits,
     useEffectEvent: (callback) => callback,
@@ -60,8 +60,12 @@ test("actual generation polling refreshes readiness before completion, on pause,
     EMPTY_CONTENT_GENERATION_QUEUE: {}, toast: { error: () => {} },
     setTimeout: (callback) => { nextPoll = callback; return 1; }, clearTimeout: () => {},
   };
-  vm.runInNewContext(compiled, context);
   const flush = () => new Promise((resolve) => setImmediate(resolve));
+  vm.runInNewContext(compiled, { ...context, canGenerateContent: false });
+  await flush();
+  assert.equal(requests, 0, "Roundtable details should skip legacy generation polling");
+
+  vm.runInNewContext(compiled, context);
   await flush();
   assert.equal(requests, 1);
   assert.equal(refreshed[0].sendable, false);

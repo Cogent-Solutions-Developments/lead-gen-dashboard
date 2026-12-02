@@ -79,12 +79,12 @@ export function CampaignActionDialog({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.98 }}
             transition={{ duration: 0.2, ease: "easeOut" }}
-            className="relative z-[1] w-full max-w-md overflow-hidden rounded-2xl border border-zinc-300/85 bg-white/96 shadow-[0_0_0_1px_rgba(255,255,255,0.9),0_24px_40px_-24px_rgba(2,10,27,0.6),0_12px_22px_-16px_rgba(15,23,42,0.34)] backdrop-blur-[10px]"
+            className="relative z-[1] flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-zinc-300/85 bg-white/96 shadow-[0_0_0_1px_rgba(255,255,255,0.9),0_24px_40px_-24px_rgba(2,10,27,0.6),0_12px_22px_-16px_rgba(15,23,42,0.34)] backdrop-blur-[10px]"
           >
             <div className="pointer-events-none absolute -right-14 -top-16 h-44 w-44 rounded-full bg-gradient-to-br from-sky-200/50 via-blue-300/25 to-transparent blur-3xl" />
             <div className="pointer-events-none absolute -left-14 bottom-0 h-32 w-32 rounded-full bg-gradient-to-tr from-zinc-100/70 to-transparent blur-2xl" />
 
-            <div className="relative space-y-5 p-6">
+            <div className="relative min-h-0 space-y-5 overflow-y-auto overscroll-contain p-6 pb-0">
               {isDeleteBlocked ? (
                 <>
                   <div>
@@ -153,76 +153,77 @@ export function CampaignActionDialog({
                 </div>
               )}
 
-              <div className="flex items-center justify-end gap-2">
+            </div>
+
+            <div className="relative flex shrink-0 items-center justify-end gap-2 px-6 pt-5 pb-6">
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={isBusy}
+                onClick={closeSafely}
+                className="h-9 rounded-md border border-zinc-300/80 bg-white/90 px-3 text-xs font-semibold text-zinc-700 hover:border-zinc-300 hover:bg-white hover:text-zinc-900 disabled:opacity-60"
+              >
+                {isDeleteBlocked ? "Close" : "Cancel"}
+              </Button>
+
+              {mode === "stop" ? (
                 <Button
                   type="button"
-                  variant="ghost"
                   disabled={isBusy}
-                  onClick={closeSafely}
-                  className="h-9 rounded-md border border-zinc-300/80 bg-white/90 px-3 text-xs font-semibold text-zinc-700 hover:border-zinc-300 hover:bg-white hover:text-zinc-900 disabled:opacity-60"
+                  onClick={onConfirmStop}
+                  className="h-9 rounded-md border border-red-700 bg-red-600 px-3.5 text-xs font-semibold text-white shadow-[0_8px_14px_-10px_rgba(185,28,28,0.68)] hover:border-red-800 hover:bg-red-700 disabled:opacity-70"
                 >
-                  {isDeleteBlocked ? "Close" : "Cancel"}
+                  {isBusy ? (
+                    <>
+                      <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                      Stopping...
+                    </>
+                  ) : (
+                    <>
+                      <Square className="mr-1.5 h-3 w-3 fill-current" />
+                      {primaryLabel}
+                    </>
+                  )}
                 </Button>
-
-                {mode === "stop" ? (
-                  <Button
-                    type="button"
-                    disabled={isBusy}
-                    onClick={onConfirmStop}
-                    className="h-9 rounded-md border border-red-700 bg-red-600 px-3.5 text-xs font-semibold text-white shadow-[0_8px_14px_-10px_rgba(185,28,28,0.68)] hover:border-red-800 hover:bg-red-700 disabled:opacity-70"
-                  >
-                    {isBusy ? (
-                      <>
-                        <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                        Stopping...
-                      </>
-                    ) : (
-                      <>
-                        <Square className="mr-1.5 h-3 w-3 fill-current" />
-                        {primaryLabel}
-                      </>
-                    )}
-                  </Button>
-                ) : isDeleteBlocked ? (
-                  <Button
-                    type="button"
-                    disabled={isBusy}
-                    onClick={onConfirmForceDelete}
-                    className="h-9 rounded-md border border-red-700 bg-red-600 px-3.5 text-xs font-semibold text-white shadow-[0_8px_14px_-10px_rgba(185,28,28,0.68)] hover:border-red-800 hover:bg-red-700 disabled:opacity-70"
-                  >
-                    {isBusy ? (
-                      <>
-                        <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                        Force deleting...
-                      </>
-                    ) : (
-                      <>
-                        <Trash2 className="mr-1.5 h-3.5 w-3.5" />
-                        {primaryLabel}
-                      </>
-                    )}
-                  </Button>
-                ) : (
-                  <Button
-                    type="button"
-                    disabled={isBusy}
-                    onClick={onConfirmDelete}
-                    className="h-9 rounded-md border border-red-700 bg-red-600 px-3.5 text-xs font-semibold text-white shadow-[0_8px_14px_-10px_rgba(185,28,28,0.68)] hover:border-red-800 hover:bg-red-700 disabled:opacity-70"
-                  >
-                    {isBusy ? (
-                      <>
-                        <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                        Deleting...
-                      </>
-                    ) : (
-                      <>
-                        <Trash2 className="mr-1.5 h-3.5 w-3.5" />
-                        {primaryLabel}
-                      </>
-                    )}
-                  </Button>
-                )}
-              </div>
+              ) : isDeleteBlocked ? (
+                <Button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={onConfirmForceDelete}
+                  className="h-9 rounded-md border border-red-700 bg-red-600 px-3.5 text-xs font-semibold text-white shadow-[0_8px_14px_-10px_rgba(185,28,28,0.68)] hover:border-red-800 hover:bg-red-700 disabled:opacity-70"
+                >
+                  {isBusy ? (
+                    <>
+                      <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                      Force deleting...
+                    </>
+                  ) : (
+                    <>
+                      <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                      {primaryLabel}
+                    </>
+                  )}
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={onConfirmDelete}
+                  className="h-9 rounded-md border border-red-700 bg-red-600 px-3.5 text-xs font-semibold text-white shadow-[0_8px_14px_-10px_rgba(185,28,28,0.68)] hover:border-red-800 hover:bg-red-700 disabled:opacity-70"
+                >
+                  {isBusy ? (
+                    <>
+                      <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                      Deleting...
+                    </>
+                  ) : (
+                    <>
+                      <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                      {primaryLabel}
+                    </>
+                  )}
+                </Button>
+              )}
             </div>
           </motion.div>
         </motion.div>

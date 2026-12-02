@@ -7,6 +7,7 @@ import {
   buildCampaignListReturnHref,
   didCampaignFiltersChange,
   parseCampaignPageParam,
+  ROUNDTABLE_UPLOAD_HREF,
 } from "../lib/campaignNavigation.ts";
 
 const campaignListSource = readFileSync(
@@ -25,6 +26,12 @@ test("campaign return links restore the page and identify the selected campaign"
     "/campaigns?page=5&selected=campaign-123"
   );
   assert.equal(buildCampaignListReturnHref(1, "campaign-123"), "/campaigns?selected=campaign-123");
+});
+
+test("roundtable shares the campaign upload form and preserves its own detail and return links", () => {
+  assert.equal(ROUNDTABLE_UPLOAD_HREF, "/campaigns/upload?campaignKind=roundtable");
+  assert.equal(buildCampaignDetailHref("campaign-123", 3, "roundtable"), "/roundtable/campaign-123?fromPage=3");
+  assert.equal(buildCampaignListReturnHref(3, "campaign-123", "roundtable"), "/roundtable?page=3&selected=campaign-123");
 });
 
 test("campaign page parameters are constrained to positive whole pages", () => {
