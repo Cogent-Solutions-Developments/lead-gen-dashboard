@@ -92,15 +92,21 @@ function DeleteWebhookDialog({ target, busy, onClose, onConfirm }: {
 function RenameWebhookDialog({
   target,
   value,
+  senderEmail,
+  showSenderEmail,
   busy,
   onValueChange,
+  onSenderEmailChange,
   onClose,
   onConfirm,
 }: {
   target: DepartmentMailWebhook | null;
   value: string;
+  senderEmail: string;
+  showSenderEmail: boolean;
   busy: boolean;
   onValueChange: (value: string) => void;
+  onSenderEmailChange: (email: string) => void;
   onClose: () => void;
   onConfirm: () => void;
 }) {
@@ -112,8 +118,7 @@ function RenameWebhookDialog({
         <div className="flex items-start gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-blue-100 bg-blue-50 text-blue-600"><Pencil className="h-5 w-5" /></div>
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-bold uppercase tracking-wider text-blue-600">Rename mail webhook</p>
-            <h2 id="rename-mail-webhook-title" className="mt-2 text-xl font-semibold text-slate-900">Update the webhook name</h2>
+            <h2 id="rename-mail-webhook-title" className="text-xl font-semibold text-slate-900">{showSenderEmail ? "Edit mail webhook" : "Rename mail webhook"}</h2>
             <p className="mt-2 text-sm leading-relaxed text-zinc-600">Names are unique across all departments and remain reserved for audit history.</p>
           </div>
         </div>
@@ -121,11 +126,18 @@ function RenameWebhookDialog({
           <label className="block text-sm font-medium text-slate-700" htmlFor="rename-mail-webhook-name">Webhook name</label>
           <Input id="rename-mail-webhook-name" value={value} onChange={(event) => onValueChange(event.target.value)} maxLength={120} disabled={busy} autoFocus />
         </div>
+        {showSenderEmail ? (
+          <div className="mt-4 space-y-1">
+            <label className="block text-sm font-medium text-slate-700" htmlFor="edit-mail-webhook-sender">Sender email</label>
+            <Input id="edit-mail-webhook-sender" type="email" value={senderEmail} onChange={(event) => onSenderEmailChange(event.target.value)} maxLength={120} disabled={busy} />
+            <p className="text-xs text-slate-500">Use the From address configured in the Make scenario.</p>
+          </div>
+        ) : null}
         <div className="mt-6 flex items-center justify-end gap-2">
           <Button type="button" variant="outline" disabled={busy} onClick={onClose} className="h-10 border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50">Cancel</Button>
-          <Button type="button" disabled={busy || value.trim().length < 3 || value.trim() === target.name} onClick={onConfirm} className="h-10 bg-blue-600 px-4 text-white hover:bg-blue-700 disabled:opacity-60">
+          <Button type="button" disabled={busy || value.trim().length < 3 || (value.trim() === target.name && (!showSenderEmail || senderEmail.trim() === (target.senderEmail ?? "")))} onClick={onConfirm} className="h-10 bg-blue-600 px-4 text-white hover:bg-blue-700 disabled:opacity-60">
             {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Pencil className="mr-2 h-4 w-4" />}
-            Save name
+            Save webhook
           </Button>
         </div>
       </div>
@@ -141,6 +153,7 @@ export function OutreachMailWebhookSettings({ onBack, initialDepartment = "sales
   const [webhookName, setWebhookName] = useState(() => defaults.find(group => group.value === initialDepartment)?.suggestedWebhookName ?? defaults[0].suggestedWebhookName);
   const [nameCustomized, setNameCustomized] = useState(false);
   const [webhookUrl, setWebhookUrl] = useState("");
+  const [senderEmail, setSenderEmail] = useState("");
   const [newWebhookActive, setNewWebhookActive] = useState(true);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
@@ -149,6 +162,7 @@ export function OutreachMailWebhookSettings({ onBack, initialDepartment = "sales
   const [deleting, setDeleting] = useState(false);
   const [renameTarget, setRenameTarget] = useState<DepartmentMailWebhook | null>(null);
   const [renameValue, setRenameValue] = useState("");
+  const [renameSenderEmail, setRenameSenderEmail] = useState("");
   const [renaming, setRenaming] = useState(false);
 
   const loadConfiguration = useCallback(async () => {
@@ -205,8 +219,15 @@ export function OutreachMailWebhookSettings({ onBack, initialDepartment = "sales
     }
     try {
       setCreating(true);
-      await createDepartmentMailWebhook({ department: selectedDepartment, name: normalizedName, webhookUrl: normalizedUrl, isActive: newWebhookActive });
+      await createDepartmentMailWebhook({
+        department: selectedDepartment,
+        name: normalizedName,
+        webhookUrl: normalizedUrl,
+        isActive: newWebhookActive,
+        senderEmail: !playground && selectedDepartment === "sales" ? senderEmail.trim() : undefined,
+      });
       setWebhookUrl("");
+      setSenderEmail("");
       setNameCustomized(false);
       setNewWebhookActive(true);
       toast.success("Mail webhook added", { description: `${selectedSummary.label} mail can now use this webhook.` });
@@ -234,6 +255,7 @@ export function OutreachMailWebhookSettings({ onBack, initialDepartment = "sales
   const openRenameDialog = (webhook: DepartmentMailWebhook) => {
     setRenameTarget(webhook);
     setRenameValue(webhook.name);
+    setRenameSenderEmail(webhook.senderEmail ?? "");
   };
 
   const confirmRename = async () => {
@@ -245,13 +267,18 @@ export function OutreachMailWebhookSettings({ onBack, initialDepartment = "sales
     }
     try {
       setRenaming(true);
-      await updateDepartmentMailWebhook(renameTarget.id, { name: normalizedName });
-      toast.success("Mail webhook renamed", { description: `${normalizedName} is ready to manage.` });
+      const sender = renameSenderEmail.trim();
+      await updateDepartmentMailWebhook(renameTarget.id, {
+        name: normalizedName,
+        senderEmail: !playground && renameTarget.department === "sales" && sender !== (renameTarget.senderEmail ?? "")
+          ? sender : undefined,
+      });
+      toast.success("Mail webhook updated");
       setRenameTarget(null);
       setRenameValue("");
       await loadConfiguration();
     } catch (error: unknown) {
-      toast.error("Failed to rename mail webhook", { description: getErrorMessage(error) });
+      toast.error("Failed to update mail webhook", { description: getErrorMessage(error) });
     } finally {
       setRenaming(false);
     }
@@ -344,6 +371,13 @@ export function OutreachMailWebhookSettings({ onBack, initialDepartment = "sales
               <input type="checkbox" checked={newWebhookActive} onChange={(event) => setNewWebhookActive(event.target.checked)} disabled={creating} className="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900" />Active now
             </label>
             <Button type="submit" disabled={creating || webhookName.trim().length < 3 || !webhookUrl.trim()} className="h-10 lg:col-start-4 lg:row-start-2">{creating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Webhook className="mr-2 h-4 w-4" />}Add webhook</Button>
+            {!playground && selectedDepartment === "sales" ? (
+              <div className="grid gap-1 lg:col-span-2">
+                <label className="block text-sm font-medium text-slate-700" htmlFor="mail-webhook-sender">Sender email</label>
+                <Input id="mail-webhook-sender" type="email" value={senderEmail} onChange={(event) => setSenderEmail(event.target.value)} maxLength={120} disabled={creating} />
+                <p className="text-xs text-slate-500">Match the From address in Make to make it available for Roundtable campaigns.</p>
+              </div>
+            ) : null}
           </form>
         </div>
 
@@ -359,6 +393,7 @@ export function OutreachMailWebhookSettings({ onBack, initialDepartment = "sales
                   <tr key={webhook.id} className="bg-white">
                     <td className="px-3 py-3">
                       <p className="font-medium text-slate-900">{webhook.name}</p>
+                      {webhook.senderEmail ? <p className="mt-1 text-xs text-slate-600">{webhook.senderEmail}</p> : null}
                       <p className="mt-1 font-mono text-xs text-slate-600">{webhook.webhookUrlMasked}</p>
                       <p className="mt-1 text-xs text-slate-400">Added {formatDateTime(webhook.createdAt)}</p>
                     </td>
@@ -366,7 +401,7 @@ export function OutreachMailWebhookSettings({ onBack, initialDepartment = "sales
                     <td className="px-3 py-3 text-slate-600">{webhook.selectionCount}</td>
                     <td className="px-3 py-3 text-slate-500">{formatDateTime(webhook.lastSelectedAt)}</td>
                     <td className="px-3 py-3"><div className="flex items-center justify-end gap-2">
-                      <Button type="button" variant="outline" disabled={busy || deleting || renaming} onClick={() => openRenameDialog(webhook)} aria-label={`Rename ${webhook.name}`} className="h-9 border-slate-300 px-3 text-slate-700"><Pencil className="h-4 w-4" /></Button>
+                      <Button type="button" variant="outline" disabled={busy || deleting || renaming} onClick={() => openRenameDialog(webhook)} aria-label={`Edit ${webhook.name}`} className="h-9 border-slate-300 px-3 text-slate-700"><Pencil className="h-4 w-4" /></Button>
                       <Button type="button" variant="outline" disabled={busy || deleting || renaming} onClick={() => void handleMove(webhook)} className="h-9 border-blue-200 text-blue-700"><ArrowRightLeft className="mr-2 h-4 w-4" />{playground ? "Move to normal" : "Move to warm-up"}</Button>
                       <Button type="button" variant="outline" disabled={busy || deleting || renaming} onClick={() => void handleStatusChange(webhook)} className="h-9 border-slate-300 text-slate-700">
                         {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : webhook.isActive ? <PauseCircle className="mr-2 h-4 w-4" /> : <PlayCircle className="mr-2 h-4 w-4" />}{webhook.isActive ? "Deactivate" : "Activate"}
@@ -382,7 +417,17 @@ export function OutreachMailWebhookSettings({ onBack, initialDepartment = "sales
       </Card>
       {selectedDepartment === "status-outreach" && <OutreachDeliverySettings />}
       <DeleteWebhookDialog target={deleteTarget} busy={deleting} onClose={() => { if (!deleting) setDeleteTarget(null); }} onConfirm={() => void confirmDelete()} />
-      <RenameWebhookDialog target={renameTarget} value={renameValue} busy={renaming} onValueChange={setRenameValue} onClose={() => { if (!renaming) { setRenameTarget(null); setRenameValue(""); } }} onConfirm={() => void confirmRename()} />
+      <RenameWebhookDialog
+        target={renameTarget}
+        value={renameValue}
+        senderEmail={renameSenderEmail}
+        showSenderEmail={!playground && renameTarget?.department === "sales"}
+        busy={renaming}
+        onValueChange={setRenameValue}
+        onSenderEmailChange={setRenameSenderEmail}
+        onClose={() => { if (!renaming) { setRenameTarget(null); setRenameValue(""); } }}
+        onConfirm={() => void confirmRename()}
+      />
     </motion.div>
   );
 }

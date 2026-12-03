@@ -2,6 +2,7 @@
 
 import { playgroundHref } from "@/lib/playgroundScope";
 import { EmailSequenceTemplateEditor } from "@/components/campaigns/EmailSequenceTemplateEditor";
+import { RoundtableSenderSettings } from "@/components/campaigns/RoundtableSenderSettings";
 
 import { LeadSheetPanel, LeadSheetFilterButtons, leadSheetToolbarClassName } from "@/components/leads/LeadSheetPresentation";
 
@@ -1392,6 +1393,8 @@ function CampaignDetailView({ campaignId, isRoundtable }: { campaignId: string; 
 
   const [campaign, setCampaign] = useState<CampaignDetail | null>(null);
   const isRoundtableCampaign = campaign?.campaignKind === "roundtable";
+  const [roundtableSendersReady, setRoundtableSendersReady] = useState(false);
+  const emailSenderRequired = isRoundtableCampaign && !roundtableSendersReady;
   const canGenerateContent = canManageLeadActions && (persona === "sales" || (!isRoundtable && !isRoundtableCampaign));
   const [campaignCategory, setCampaignCategory] = useState<string>("");
   const [heyreachCampaignId, setHeyreachCampaignId] = useState("");
@@ -2147,6 +2150,7 @@ function CampaignDetailView({ campaignId, isRoundtable }: { campaignId: string; 
   const getLeadSendActionDisabledReason = (lead: Lead, action: LeadSendAction) => {
     const outreachStatus = buildOutreachStatus(lead);
     if (isLeadMarketingOptedOut(lead)) return "This lead is in the opt-out list and cannot receive any messages.";
+    if (action === "email" && emailSenderRequired) return "Save at least one active sender email for this Roundtable campaign.";
     if (action === "email" && getChannelApprovalStatus(lead, "email") !== "approved") {
       return "Approve the Cold Email review before sending.";
     }
@@ -3804,6 +3808,10 @@ function CampaignDetailView({ campaignId, isRoundtable }: { campaignId: string; 
         ) : null}
       </div>
 
+      {canManageLeadActions && isRoundtableCampaign && persona === "sales" ? (
+        <RoundtableSenderSettings campaignId={campaignId} onAvailabilityChange={setRoundtableSendersReady} />
+      ) : null}
+
       {canManageLeadActions && uploadImportSummary ? (
         <Card className="relative mt-3 overflow-hidden rounded-2xl border border-emerald-200/80 bg-[linear-gradient(160deg,rgba(236,253,245,0.92)_0%,rgba(255,255,255,0.92)_60%,rgba(240,253,250,0.84)_100%)] p-5 shadow-[0_16px_28px_-24px_rgba(5,150,105,0.68)]">
           <div className="pointer-events-none absolute -right-12 -top-12 h-28 w-28 rounded-full bg-emerald-200/45 blur-3xl" />
@@ -4110,9 +4118,11 @@ function CampaignDetailView({ campaignId, isRoundtable }: { campaignId: string; 
               <button
                 type="button"
                 onClick={() => handleBulkSendRequest("email")}
-                disabled={selectedBulkEmailCount === 0 || isCommonAttachmentUploading || isBulkSending}
+                disabled={emailSenderRequired || selectedBulkEmailCount === 0 || isCommonAttachmentUploading || isBulkSending}
                 title={
-                  selectedBulkEmailCount === 0
+                  emailSenderRequired
+                    ? "Save an active sender email first"
+                    : selectedBulkEmailCount === 0
                     ? "Select leads with unsent email"
                     : isCommonAttachmentUploading
                       ? "Attachment is still uploading"
@@ -4129,9 +4139,11 @@ function CampaignDetailView({ campaignId, isRoundtable }: { campaignId: string; 
               <button
                 type="button"
                 onClick={handleBulkFollowUpRequest}
-                disabled={selectedFollowUpCount === 0 || isBulkFollowUpSending || isBulkSending}
+                disabled={emailSenderRequired || selectedFollowUpCount === 0 || isBulkFollowUpSending || isBulkSending}
                 title={
-                  selectedFollowUpCount === 0
+                  emailSenderRequired
+                    ? "Save an active sender email first"
+                    : selectedFollowUpCount === 0
                     ? "Select leads with a sent email"
                     : `Send next follow-up for ${selectedFollowUpCount} selected lead${
                         selectedFollowUpCount === 1 ? "" : "s"
@@ -4746,7 +4758,7 @@ function CampaignDetailView({ campaignId, isRoundtable }: { campaignId: string; 
                               size="icon"
                               className="h-8 w-8 rounded-md border border-violet-200 bg-violet-50 text-violet-700 shadow-none hover:border-violet-300 hover:bg-violet-100 hover:text-violet-800 disabled:cursor-not-allowed disabled:opacity-45"
                               onClick={() => void handleSendNextFollowUp(item)}
-                              disabled={isLeadReadOnly || quickFollowUpLeadId === item.id}
+                              disabled={emailSenderRequired || isLeadReadOnly || quickFollowUpLeadId === item.id}
                               title={isLeadReadOnly ? "Lead actions are blocked" : "Send next follow-up"}
                             >
                               {quickFollowUpLeadId === item.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Mail className="h-3.5 w-3.5" />}
@@ -5140,7 +5152,7 @@ function CampaignDetailView({ campaignId, isRoundtable }: { campaignId: string; 
                 <Button
                   type="button"
                   onClick={() => void handleSendFollowUp()}
-                  disabled={isSendingFollowUp || !followUpSubject.trim() || !followUpBody.trim()}
+                  disabled={emailSenderRequired || isSendingFollowUp || !followUpSubject.trim() || !followUpBody.trim()}
                   className="h-9 rounded-md border border-violet-600/75 bg-violet-600 px-3.5 text-white hover:bg-violet-700 disabled:opacity-60"
                 >
                   {isSendingFollowUp ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Mail className="mr-1.5 h-4 w-4" />}
