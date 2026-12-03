@@ -660,6 +660,7 @@ export type DepartmentMailWebhook = {
   department: MailWebhookDepartment;
   departmentLabel: string;
   name: string;
+  senderEmail?: string | null;
   webhookUrlMasked: string;
   isActive: boolean;
   selectionCount: number;
@@ -689,6 +690,7 @@ export type CreateDepartmentMailWebhookRequest = {
   name: string;
   webhookUrl: string;
   isActive: boolean;
+  senderEmail?: string;
 };
 
 export type UpdateDepartmentMailWebhookRequest = {
@@ -696,6 +698,7 @@ export type UpdateDepartmentMailWebhookRequest = {
   name?: string;
   webhookUrl?: string;
   isActive?: boolean;
+  senderEmail?: string;
 };
 
 export type DepartmentMailWebhookMutationResponse = {
@@ -1878,6 +1881,25 @@ export async function getCampaignEmailTemplate(id: string) {
   return data;
 }
 
+export type RoundtableEmailSenders = {
+  allowedSenderEmails: string[];
+  availableSenderEmails: string[];
+};
+
+export async function getRoundtableEmailSenders(campaignId: string, signal?: AbortSignal) {
+  const { data } = await apiClient.get<RoundtableEmailSenders>(
+    `/api/campaigns/${encodeURIComponent(campaignId)}/email-senders`, { signal },
+  );
+  return data;
+}
+
+export async function saveRoundtableEmailSenders(campaignId: string, allowedSenderEmails: string[]) {
+  const { data } = await apiClient.put<RoundtableEmailSenders>(
+    `/api/campaigns/${encodeURIComponent(campaignId)}/email-senders`, { allowedSenderEmails },
+  );
+  return data;
+}
+
 export async function saveCampaignEmailTemplate(id: string, payload: CampaignEmailTemplatePayload) {
   const { data } = await apiClient.post<CampaignEmailTemplateSaveResponse>(
     `/api/campaigns/${id}/email-template`,
@@ -2554,6 +2576,7 @@ export async function createDepartmentMailWebhook(
       name: payload.name.trim(),
       webhookUrl: payload.webhookUrl.trim(),
       isActive: payload.isActive,
+      senderEmail: payload.senderEmail,
     }
   );
   return data;
