@@ -291,7 +291,7 @@ export function OutreachMailWebhookSettings({ onBack, initialDepartment = "sales
     try {
       const result = await moveDepartmentMailWebhook(webhook.id, playground ? "normal" : "playground", department);
       toast.success(playground ? "Webhook moved to normal campaigns" : "Webhook moved to Playground", {
-        description: result.movedEntries > 1 ? `${result.movedEntries} department entries moved together.` : webhook.name,
+        description: playground && result.movedEntries > 1 ? `${result.movedEntries} original department entries restored.` : result.webhook.name,
       });
       await loadConfiguration();
     } catch (error: unknown) {
@@ -335,7 +335,7 @@ export function OutreachMailWebhookSettings({ onBack, initialDepartment = "sales
         </div>
 
         <div className="mb-6 rounded-lg border border-blue-200 bg-blue-50/70 p-4 text-sm text-blue-900">
-          <div className="flex items-start gap-3"><RotateCw className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" /><p className="leading-6">{playground ? "Playground email requests rotate through all active webhooks sequentially. A webhook URL cannot belong to both normal and Playground flows. Moving a webhook back restores its normal mail routing." : "If a department has multiple active webhooks, email requests rotate through them sequentially. The same webhook may be used in different departments within one flow, but cannot be registered twice in one department. A webhook URL cannot belong to both normal and Playground flows. Moving a shared URL moves all its department entries together."}</p></div>
+          <div className="flex items-start gap-3"><RotateCw className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" /><p className="leading-6">{playground ? "Playground email requests rotate through all active webhooks sequentially. A webhook URL cannot belong to both normal and Playground flows. Shared webhook URLs appear once, using the Sales entry when available. Moving back restores the original department entries." : "If a department has multiple active webhooks, email requests rotate through them sequentially. The same webhook may be used in different departments within one flow, but cannot be registered twice in one department. A webhook URL cannot belong to both normal and Playground flows. Moving a shared URL to warm-up uses one Sales entry; moving back restores its original department entries."}</p></div>
         </div>
 
         {!playground && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" role="tablist" aria-label="Mail webhook departments">
