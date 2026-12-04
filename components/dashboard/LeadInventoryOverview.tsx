@@ -1,9 +1,8 @@
 "use client";
 
-import { useMemo, useState, type KeyboardEvent } from "react";
-import Link from "next/link";
+import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import {
-  ArrowUpRight,
+  ChevronDown,
   BarChart3,
   Building2,
   Copy,
@@ -32,6 +31,8 @@ import {
 import type { DashboardLeadInventory, DashboardLeadInventoryItem } from "@/lib/api";
 import { ChartCard, SummaryMetric } from "@/components/dashboard/DashboardPresentation";
 import { OutreachTrackingPanel } from "@/components/dashboard/OutreachTrackingPanel";
+import { DashboardLeadResults } from "@/components/dashboard/DashboardLeadResults";
+import type { DashboardLeadFilters, LeadType } from "@/lib/dashboardLeadApi";
 
 type InventoryTab = "quality" | "volume" | "departments" | "outreach";
 
@@ -39,6 +40,7 @@ const EMPTY_ITEMS: DashboardLeadInventoryItem[] = [];
 const PIE_COLORS = ["#2563eb", "#f59e0b"];
 const DEPARTMENTS = [
   { key: "sales", label: "Sales", color: "#2563eb" },
+  { key: "delegate_sales", label: "Delegate Sales", color: "#8b5cf6" },
   { key: "delegate", label: "Delegate", color: "#10b981" },
   { key: "production", label: "Production", color: "#f59e0b" },
 ] as const;
@@ -80,6 +82,13 @@ export function LeadInventoryOverview({
   const [activeTab, setActiveTab] = useState<InventoryTab>("quality");
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [showCounting, setShowCounting] = useState(false);
+  const [leadFilters, setLeadFilters] = useState<DashboardLeadFilters | null>(null);
+  const [showResults, setShowResults] = useState(false);
+  const [focusResults, setFocusResults] = useState(0);
+
+  useEffect(() => {
+    if (focusResults > 0) document.getElementById("dashboard-lead-results-heading")?.focus();
+  }, [focusResults]);
   const items = data?.items ?? EMPTY_ITEMS;
   const denseCharts = items.length > 12;
   const chartData = useMemo(
@@ -89,6 +98,7 @@ export function LeadInventoryOverview({
         shortName: shortEventName(item.canonicalEventName, denseCharts ? 11 : 18),
         duplicateRate: item.rawLeads ? (item.duplicateLeads / item.rawLeads) * 100 : 0,
         sales: item.departments.sales?.uniqueLeads || 0,
+        delegate_sales: item.departments.delegate_sales?.uniqueLeads || 0,
         delegate: item.departments.delegate?.uniqueLeads || 0,
         production: item.departments.production?.uniqueLeads || 0,
       })),
@@ -107,11 +117,18 @@ export function LeadInventoryOverview({
   );
   const barSize = items.length > 20 ? 10 : denseCharts ? 16 : 26;
 
+  const openLeads = (key: string, leadType: LeadType) => {
+    setLeadFilters((current) => ({ departments: [], search: "", ...current, eventKeys: [key], leadType }));
+    setShowResults(true);
+    setFocusResults((value) => value + 1);
+  };
+
   const drillIntoEvent = (state: unknown) => {
     const key = chartSelectionKey(state);
     if (!key) return;
     setSelectedKey(key);
     setActiveTab("quality");
+    openLeads(key, "both");
   };
 
   const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, currentIndex: number) => {
@@ -263,7 +280,7 @@ export function LeadInventoryOverview({
             </div>
           </ChartCard>
 
-          <ChartCard title="Event detail" subtitle="Choose one event to inspect" className="flex min-h-[38rem] flex-col">
+          <ChartCard title="Event detail" subtitle="Inventory totals across campaigns for the selected event" className="flex min-h-[38rem] flex-col">
             {selectedEvent ? (
               <div className="mt-5 flex flex-1 flex-col">
                 <label htmlFor="event-detail-select" className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-zinc-500">
@@ -272,7 +289,11 @@ export function LeadInventoryOverview({
                 <select
                   id="event-detail-select"
                   value={selectedEvent.canonicalEventKey}
-                  onChange={(event) => setSelectedKey(event.target.value)}
+                  onChange={(event) => {
+                    const key = event.target.value;
+                    setSelectedKey(key);
+                    setLeadFilters((current) => current && { ...current, eventKeys: [key] });
+                  }}
                   className="mt-2 w-full border border-zinc-300 bg-white px-3 py-3 text-sm font-medium text-zinc-950 outline-none transition-colors hover:border-zinc-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
                 >
                   {items.map((item) => (
@@ -281,18 +302,24 @@ export function LeadInventoryOverview({
                 </select>
 
                 <div className="mt-5 grid grid-cols-3 gap-2">
-                  <div className="bg-blue-50 px-3 py-3">
-                    <p className="text-[0.62rem] font-semibold uppercase tracking-wider text-blue-600">Rows</p>
-                    <p className="mt-1 text-xl font-light tabular-nums text-zinc-950">{number(selectedEvent.rawLeads)}</p>
-                  </div>
-                  <div className="bg-emerald-50 px-3 py-3">
-                    <p className="text-[0.62rem] font-semibold uppercase tracking-wider text-emerald-600">Unique</p>
-                    <p className="mt-1 text-xl font-light tabular-nums text-zinc-950">{number(selectedEvent.uniqueLeads)}</p>
-                  </div>
-                  <div className="bg-amber-50 px-3 py-3">
-                    <p className="text-[0.62rem] font-semibold uppercase tracking-wider text-amber-600">Repeats</p>
-                    <p className="mt-1 text-xl font-light tabular-nums text-zinc-950">{number(selectedEvent.duplicateLeads)}</p>
-                  </div>
+                  <button type="button" onClick={() => openLeads(selectedEvent.canonicalEventKey, "both")}
+                    aria-label="Open shared campaign leads filtered to all rows"
+                    className="bg-blue-50 px-3 py-3 text-left hover:ring-1 hover:ring-blue-300 focus-visible:outline-2 focus-visible:outline-blue-600">
+                    <span className="block text-[0.62rem] font-semibold uppercase tracking-wider text-blue-700">Rows</span>
+                    <span className="mt-1 block text-xl font-light tabular-nums text-zinc-950">{number(selectedEvent.rawLeads)}</span>
+                  </button>
+                  <button type="button" onClick={() => openLeads(selectedEvent.canonicalEventKey, "unique")}
+                    aria-label="Open shared campaign leads filtered to unique"
+                    className="bg-emerald-50 px-3 py-3 text-left hover:ring-1 hover:ring-emerald-300 focus-visible:outline-2 focus-visible:outline-blue-600">
+                    <span className="block text-[0.62rem] font-semibold uppercase tracking-wider text-emerald-700">Unique</span>
+                    <span className="mt-1 block text-xl font-light tabular-nums text-zinc-950">{number(selectedEvent.uniqueLeads)}</span>
+                  </button>
+                  <button type="button" onClick={() => openLeads(selectedEvent.canonicalEventKey, "repeats")}
+                    aria-label="Open shared campaign leads filtered to repeats"
+                    className="bg-amber-50 px-3 py-3 text-left hover:ring-1 hover:ring-amber-300 focus-visible:outline-2 focus-visible:outline-blue-600">
+                    <span className="block text-[0.62rem] font-semibold uppercase tracking-wider text-amber-700">Repeats</span>
+                    <span className="mt-1 block text-xl font-light tabular-nums text-zinc-950">{number(selectedEvent.duplicateLeads)}</span>
+                  </button>
                 </div>
 
                 <div className="mt-6 space-y-4">
@@ -313,14 +340,41 @@ export function LeadInventoryOverview({
                   })}
                 </div>
 
-                <Link href={`/leads?event=${encodeURIComponent(selectedEvent.canonicalEventKey)}`} className="mt-auto inline-flex items-center justify-center gap-2 border border-blue-600 bg-blue-600 px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2">
-                  Open leads
-                  <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-                </Link>
+                <button id="dashboard-open-leads" type="button" aria-expanded={showResults}
+                  aria-controls={leadFilters ? "dashboard-lead-results" : undefined}
+                  onClick={() => {
+                    if (showResults) {
+                      setShowResults(false);
+                    } else if (leadFilters) {
+                      setShowResults(true);
+                      setFocusResults((value) => value + 1);
+                    } else {
+                      openLeads(selectedEvent.canonicalEventKey, "both");
+                    }
+                  }}
+                  className="mt-6 inline-flex items-center justify-center gap-2 border border-blue-600 bg-blue-600 px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
+                  {showResults ? "Hide leads" : "Open leads"}
+                  <ChevronDown className={showResults ? "h-4 w-4 rotate-180" : "h-4 w-4"} aria-hidden="true" />
+                </button>
               </div>
             ) : null}
           </ChartCard>
         </div>
+      ) : null}
+
+      {leadFilters && selectedEvent ? (
+        <DashboardLeadResults
+          filters={leadFilters}
+          events={items}
+          departments={data.departmentOptions ?? []}
+          defaultEventKey={selectedEvent.canonicalEventKey}
+          visible={activeTab === "quality" && showResults}
+          onApply={setLeadFilters}
+          onClose={() => {
+            setShowResults(false);
+            document.getElementById("dashboard-open-leads")?.focus();
+          }}
+        />
       ) : null}
 
       {items.length > 0 && activeTab === "volume" ? (

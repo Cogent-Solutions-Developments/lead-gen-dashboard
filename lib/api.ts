@@ -4,6 +4,7 @@ import { apiClient } from "./apiClient";
 import { invalidateCampaignPagesAfterMutation } from "./campaignPageCache";
 import { attachAuthToken, downloadProtectedFile, getAuthHeader } from "@/lib/auth";
 import { getLocalDevNgrokHeaders } from "@/lib/devNgrok";
+import type { DepartmentOption } from "@/lib/dashboardLeadApi";
 
 const LEAD_CONTENT_GENERATION_TIMEOUT_MS = 180000;
 
@@ -27,7 +28,7 @@ export type DashboardLeadInventoryItem = {
   rawLeads: number;
   uniqueLeads: number;
   duplicateLeads: number;
-  departments: Record<"sales" | "delegate" | "production", DashboardLeadInventoryDepartment>;
+  departments: Record<"sales" | "delegate_sales" | "delegate" | "production", DashboardLeadInventoryDepartment>;
 };
 
 export type DashboardLeadInventory = {
@@ -40,6 +41,7 @@ export type DashboardLeadInventory = {
     eventCount: number;
   };
   items: DashboardLeadInventoryItem[];
+  departmentOptions?: DepartmentOption[];
   counting: {
     uniqueIdentity: string;
     departmentScope: string;
