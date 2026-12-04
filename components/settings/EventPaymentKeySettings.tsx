@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import {
-  ArrowLeft, CalendarDays, Check, CircleAlert, Copy, Eye, Hash, KeyRound,
+  ArrowLeft, CalendarDays, Check, ChevronLeft, ChevronRight, CircleAlert, Copy, Eye, Hash, KeyRound,
   LoaderCircle, LockKeyhole, Plus, RefreshCw, RotateCw, Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -19,6 +19,16 @@ const validSlug = /^[a-z0-9][a-z0-9-]{0,79}$/;
 const environmentVariable = "SUPERNIZO_EVENT_PAYMENT_API_KEY";
 const mono = "font-[family-name:ui-monospace,Consolas,monospace]";
 const primaryButton = "bg-blue-700 text-white hover:bg-blue-800 focus-visible:ring-blue-500/50";
+
+function subscribeToViewport(onResize: () => void) {
+  window.addEventListener("resize", onResize);
+  return () => window.removeEventListener("resize", onResize);
+}
+
+function getKeysPerPage() {
+  if (window.innerWidth < 860 || window.innerHeight < 780) return 2;
+  return window.innerHeight < 900 ? 3 : 5;
+}
 
 type EventKey = {
   event_slug: string;
@@ -149,6 +159,7 @@ function PaymentKeyDialog({ dialog, busy, error, onClose, onConfirm }: {
 
 export function EventPaymentKeySettings() {
   const [items, setItems] = useState<EventKey[]>([]);
+  const [requestedPage, setRequestedPage] = useState(1);
   const [slug, setSlug] = useState("");
   const [slugError, setSlugError] = useState("");
   const [dialog, setDialog] = useState<DialogState | null>(null);
@@ -161,6 +172,14 @@ export function EventPaymentKeySettings() {
   const returnFocus = useRef<HTMLElement | null>(null);
   const busy = pending !== null;
   const dialogOpen = dialog !== null;
+  const pageSize = useSyncExternalStore(subscribeToViewport, getKeysPerPage, () => 5);
+  const pageCount = Math.max(1, Math.ceil(items.length / pageSize));
+  const page = Math.min(requestedPage, pageCount);
+  const start = (page - 1) * pageSize;
+  const end = Math.min(start + pageSize, items.length);
+
+  // Keep the current page valid when a refresh, deletion, or resize removes the last page.
+  if (page !== requestedPage) setRequestedPage(page);
 
   const runRequest = useCallback(async (request: Request, operation: () => Promise<void>) => {
     if (requestInFlight.current) return;
@@ -259,7 +278,7 @@ export function EventPaymentKeySettings() {
   const generating = pending?.kind === "generate";
 
   return (
-    <div className="@container mx-auto w-full max-w-7xl space-y-6 pb-10 lg:pt-2">
+    <div className="@container mx-auto w-full max-w-7xl space-y-6 pb-10 lg:pb-2 lg:pt-2">
       <header className="space-y-4 sm:space-y-5">
         <Link href="/settings" className="inline-flex min-h-8 items-center gap-2 rounded-md text-sm font-medium text-muted-foreground transition-colors hover:text-card-foreground focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-500">
           <ArrowLeft className="size-4" aria-hidden="true" /> All settings
@@ -323,7 +342,7 @@ export function EventPaymentKeySettings() {
         </Card>
 
         <Card role="region" aria-labelledby="configured-payment-keys" className="min-w-0 gap-0 overflow-hidden rounded-2xl border-border p-0 @min-[50rem]:col-span-2">
-          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6 sm:py-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
               <h2 id="configured-payment-keys" ref={keysHeading} tabIndex={-1} className="text-lg font-semibold tracking-tight">Configured keys</h2>
               {loaded && <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-800 tabular-nums dark:bg-blue-500/15 dark:text-blue-200">{items.length} {items.length === 1 ? "key" : "keys"}</span>}
@@ -354,7 +373,7 @@ export function EventPaymentKeySettings() {
           )}
 
           {items.length > 0 && (
-            <table role="table" aria-labelledby="configured-payment-keys" className="block w-full border-t border-border text-left @3xl:table @3xl:table-fixed">
+            <table id="configured-payment-key-list" role="table" aria-labelledby="configured-payment-keys" className="block w-full border-t border-border text-left @3xl:table @3xl:table-fixed">
               <thead role="rowgroup" className="sr-only bg-muted/60 text-xs font-semibold text-muted-foreground @3xl:not-sr-only @3xl:table-header-group">
                 <tr role="row">
                   <th role="columnheader" scope="col" className="px-6 py-2.5">Event slug</th>
@@ -363,34 +382,34 @@ export function EventPaymentKeySettings() {
                 </tr>
               </thead>
               <tbody role="rowgroup" className="block divide-y divide-border @3xl:table-row-group">
-                {items.map(item => (
+                {items.slice(start, end).map(item => (
                   <tr role="row" key={item.event_slug} className="grid gap-3 px-4 py-4 transition-colors hover:bg-muted/25 sm:px-6 @3xl:table-row @3xl:p-0">
-                    <th role="rowheader" scope="row" className="block text-sm font-semibold @3xl:table-cell @3xl:px-6 @3xl:py-4">
+                    <th role="rowheader" scope="row" className="block text-sm font-semibold @3xl:table-cell @3xl:px-6 @3xl:py-2.5">
                       <span className="flex min-w-0 items-center gap-3">
-                        <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-border bg-muted/60 text-muted-foreground">
+                        <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-border bg-muted/60 text-muted-foreground @3xl:size-8">
                           <CalendarDays className="size-4" aria-hidden="true" />
                         </span>
                         <span className="min-w-0 [overflow-wrap:anywhere]">{item.event_slug}</span>
                       </span>
                     </th>
-                    <td role="cell" className="block min-w-0 text-sm @3xl:table-cell @3xl:px-2 @3xl:py-4">
+                    <td role="cell" className="block min-w-0 text-sm @3xl:table-cell @3xl:px-2 @3xl:py-2.5">
                       {item.key_prefix ? (
                         <code className={cn("inline-block max-w-full rounded-md bg-muted/70 px-2.5 py-1 text-xs text-card-foreground [overflow-wrap:anywhere]", mono)}>{item.key_prefix}…</code>
                       ) : <span className="text-muted-foreground">Existing file key</span>}
                       {!item.viewable && <p className="mt-1 text-xs leading-5 text-muted-foreground">Rotate to enable viewing.</p>}
                     </td>
-                    <td role="cell" className="block @3xl:table-cell @3xl:px-6 @3xl:py-4">
+                    <td role="cell" className="block @3xl:table-cell @3xl:px-6 @3xl:py-2.5">
                       <div className="flex flex-wrap items-center gap-1 @3xl:justify-end">
-                        <Button type="button" variant="outline" size="sm" disabled={busy || !item.viewable} className="h-10 rounded-lg bg-card @3xl:h-9"
+                        <Button type="button" variant="outline" size="sm" disabled={busy || !item.viewable} className="h-10 rounded-lg bg-card @3xl:h-8"
                           onClick={event => void view(item, event.currentTarget)} aria-label={`View key for ${item.event_slug}`}>
                           {pending?.kind === "view" && pending.eventSlug === item.event_slug ? <LoaderCircle className="motion-safe:animate-spin" aria-hidden="true" /> : <Eye aria-hidden="true" />}
                           View
                         </Button>
-                        <Button type="button" variant="ghost" size="sm" disabled={busy} className="h-10 rounded-lg @3xl:h-9"
+                        <Button type="button" variant="ghost" size="sm" disabled={busy} className="h-10 rounded-lg @3xl:h-8"
                           onClick={event => openAction("rotate", item, event.currentTarget)} aria-label={`Rotate key for ${item.event_slug}`}>
                           <RotateCw aria-hidden="true" /> Rotate
                         </Button>
-                        <Button type="button" variant="ghost" size="sm" disabled={busy} className="h-10 rounded-lg text-rose-700 hover:bg-rose-50 hover:text-rose-800 dark:text-rose-300 dark:hover:bg-rose-500/15 dark:hover:text-rose-200 @3xl:h-9"
+                        <Button type="button" variant="ghost" size="sm" disabled={busy} className="h-10 rounded-lg text-rose-700 hover:bg-rose-50 hover:text-rose-800 dark:text-rose-300 dark:hover:bg-rose-500/15 dark:hover:text-rose-200 @3xl:h-8"
                           onClick={event => openAction("delete", item, event.currentTarget)} aria-label={`Delete key for ${item.event_slug}`}>
                           <Trash2 aria-hidden="true" /> Delete
                         </Button>
@@ -400,6 +419,23 @@ export function EventPaymentKeySettings() {
                 ))}
               </tbody>
             </table>
+          )}
+
+          {pageCount > 1 && (
+            <nav aria-label="Payment key pagination" className="flex flex-wrap items-center justify-between gap-2.5 border-t border-border bg-muted/25 px-4 py-3 text-xs text-muted-foreground sm:px-6">
+              <span role="status" className="tabular-nums">Showing {start + 1 === end ? end : `${start + 1}–${end}`} of {items.length} keys</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button type="button" variant="outline" size="sm" className="h-9 rounded-lg bg-card @3xl:h-8" aria-controls="configured-payment-key-list"
+                  disabled={busy || page === 1} onClick={() => setRequestedPage(page - 1)}>
+                  <ChevronLeft aria-hidden="true" /> Previous
+                </Button>
+                <span className="px-1 tabular-nums">Page {page} of {pageCount}</span>
+                <Button type="button" variant="outline" size="sm" className="h-9 rounded-lg bg-card @3xl:h-8" aria-controls="configured-payment-key-list"
+                  disabled={busy || page === pageCount} onClick={() => setRequestedPage(page + 1)}>
+                  Next <ChevronRight aria-hidden="true" />
+                </Button>
+              </div>
+            </nav>
           )}
         </Card>
 
