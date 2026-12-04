@@ -1,5 +1,4 @@
 import { apiClient } from "@/lib/apiClient";
-import { downloadProtectedFile } from "@/lib/auth";
 
 export type LeadType = "both" | "unique" | "repeats";
 export type Department = "sales" | "delegate_sales" | "delegate" | "production" | "other";
@@ -42,7 +41,7 @@ export type LeadExport = {
 };
 
 const BASE = "/api/dashboard/lead-inventory";
-const FILE_NAME = "dashboard-leads.xlsx";
+const FILE_NAME = "lead-inventory-report.xlsx";
 
 export async function getDashboardLeadResults(
   filters: DashboardLeadFilters, offset: number, limit: number, signal: AbortSignal,
@@ -53,20 +52,28 @@ export async function getDashboardLeadResults(
   return data;
 }
 
-export async function startDashboardLeadExport(filters: DashboardLeadFilters): Promise<LeadExport | null> {
+function saveWorkbook(data: Blob) {
+  const url = URL.createObjectURL(data);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = FILE_NAME;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
+}
+
+export async function startDashboardLeadExport(
+  filters: DashboardLeadFilters, signal: AbortSignal,
+): Promise<LeadExport | null> {
   try {
     const { data, status } = await apiClient.post<Blob>(`${BASE}/exports`, filters, {
       responseType: "blob",
+      signal,
     });
     if (status === 202) return JSON.parse(await data.text()) as LeadExport;
-    const url = URL.createObjectURL(data);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = FILE_NAME;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
+    signal.throwIfAborted();
+    saveWorkbook(data);
     return null;
   } catch (error) {
     const data = (error as { data?: unknown }).data;
@@ -78,11 +85,49 @@ export async function startDashboardLeadExport(filters: DashboardLeadFilters): P
   }
 }
 
-export async function getDashboardLeadExport(id: string, signal: AbortSignal) {
-  const { data } = await apiClient.get<LeadExport>(`${BASE}/exports/${encodeURIComponent(id)}`, { signal });
-  return data;
+function delay(ms: number, signal: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    signal.throwIfAborted();
+    const timer = window.setTimeout(() => {
+      signal.removeEventListener("abort", abort);
+      resolve();
+    }, ms);
+    function abort() {
+      window.clearTimeout(timer);
+      reject(signal.reason);
+    }
+    signal.addEventListener("abort", abort, { once: true });
+  });
 }
 
-export function downloadDashboardLeadExport(id: string) {
-  return downloadProtectedFile(`${BASE}/exports/${encodeURIComponent(id)}/download`, FILE_NAME);
+export async function waitForDashboardLeadExport(
+  job: LeadExport,
+  signal: AbortSignal,
+  onProgress: (job: LeadExport) => void,
+) {
+  let current = job;
+  let failures = 0;
+  while (current.state === "queued" || current.state === "running") {
+    signal.throwIfAborted();
+    onProgress(current);
+    await delay(document.hidden ? 15_000 : Math.min(2_000 * 2 ** failures, 15_000), signal);
+    try {
+      const { data } = await apiClient.get<LeadExport>(`${BASE}/exports/${encodeURIComponent(job.id)}`, { signal });
+      current = data;
+      failures = 0;
+    } catch (error) {
+      const status = (error as { status?: number }).status;
+      const retryable = !status || status === 429 || status >= 500;
+      if (signal.aborted || !retryable || ++failures > 3) throw error;
+    }
+  }
+  return current;
+}
+
+export async function downloadDashboardLeadExport(id: string, signal: AbortSignal) {
+  const { data } = await apiClient.get<Blob>(`${BASE}/exports/${encodeURIComponent(id)}/download`, {
+    responseType: "blob", signal,
+  });
+  signal.throwIfAborted();
+  saveWorkbook(data);
 }
