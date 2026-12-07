@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-const page = readFileSync(new URL("../app/event-submissions/page.tsx", import.meta.url), "utf8");
+const page = readFileSync(new URL("../app/admin/event-submissions/page.tsx", import.meta.url), "utf8");
 const api = readFileSync(new URL("../lib/eventSubmissionsApi.ts", import.meta.url), "utf8");
 const exportApi = readFileSync(new URL("../lib/eventSubmissionExport.ts", import.meta.url), "utf8");
 const sidebar = readFileSync(new URL("../components/layout/Sidebar.tsx", import.meta.url), "utf8");
@@ -10,10 +10,7 @@ const adminSidebar = readFileSync(
   new URL("../components/layout/AdminPanelShell.tsx", import.meta.url),
   "utf8"
 );
-const adminPage = readFileSync(
-  new URL("../app/admin/event-submissions/page.tsx", import.meta.url),
-  "utf8"
-);
+const nextConfig = readFileSync(new URL("../next.config.ts", import.meta.url), "utf8");
 const rootLayout = readFileSync(
   new URL("../app/layout.tsx", import.meta.url),
   "utf8"
@@ -24,19 +21,16 @@ const dateFilters = await import(
 
 test("event inquiries live inside the admin panel for super admins", () => {
   assert.match(adminSidebar, /name:\s*"Event Inquiries"/);
+  assert.match(nextConfig, /source: "\/event-submissions", destination: "\/admin\/event-submissions"/);
   assert.match(adminSidebar, /href:\s*"\/admin\/event-submissions"/);
-  assert.match(adminPage, /<EventSubmissionsPage \/>/);
-  assert.match(page, /router\.replace\("\/admin\/event-submissions"\)/);
 });
 
 test("shared admin styling survives a refresh on the workspace route", () => {
   assert.match(rootLayout, /import "\.\/admin\/admin-ui\.css"/);
 });
 
-test("CEO and manager access stays in the normal workspace navigation", () => {
-  assert.match(sidebar, /submissionViewerOnly:\s*true/);
-  assert.match(sidebar, /!isSuperAdmin && \(isCeo \|\| isManager\)/);
-  assert.match(page, /isAdminLike \|\| isManagerRole\(user\?\.role\)/);
+test("department workspace navigation omits event inquiries", () => {
+  assert.doesNotMatch(sidebar, /Event Inquiries|\/event-submissions/);
 });
 
 test("dashboard uses the secured overview, list, and detail endpoints", () => {

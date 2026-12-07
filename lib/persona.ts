@@ -1,16 +1,12 @@
-export type Persona = "sales" | "delegate-sales" | "delegates" | "production" | "ceo";
+export type Persona = "sales" | "delegate-sales" | "delegates" | "production";
 
 const STORAGE_KEY = "persona";
 
 export function getStoredPersona(): Persona | null {
   if (typeof window === "undefined") return null;
   const value = window.localStorage.getItem(STORAGE_KEY);
-  if (value === "sales" || value === "delegate-sales" || value === "delegates" || value === "production" || value === "ceo") return value;
+  if (value === "sales" || value === "delegate-sales" || value === "delegates" || value === "production") return value;
   return null;
-}
-
-export function hasPersona(): boolean {
-  return getStoredPersona() !== null;
 }
 
 export function getPersona(): Persona {
@@ -34,7 +30,7 @@ export function onPersonaChange(cb: (persona: Persona) => void) {
 
   const handler = (event: Event) => {
     const detail = (event as CustomEvent).detail as Persona | undefined;
-    if (detail === "sales" || detail === "delegate-sales" || detail === "delegates" || detail === "production" || detail === "ceo") {
+    if (detail === "sales" || detail === "delegate-sales" || detail === "delegates" || detail === "production") {
       cb(detail);
     } else {
       cb(getPersona());

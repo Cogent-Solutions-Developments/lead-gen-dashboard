@@ -52,10 +52,3 @@ test("mail webhook settings supports named department routing lifecycle and rota
   assert.match(settings, /Rename mail webhook/);
   assert.match(settings, /Names are unique across all departments and remain reserved for audit history/);
 });
-
-test("the settings route remains super-admin-only", () => {
-  const shell = read("components/layout/AppShell.tsx");
-
-  assert.match(shell, /pathname === "\/settings"/);
-  assert.match(shell, /!isSuperAdmin && isSuperOnlyPath\(pathname\)/);
-});

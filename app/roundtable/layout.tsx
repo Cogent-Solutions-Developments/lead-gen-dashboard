@@ -4,13 +4,12 @@ import { useEffect, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
 import { usePersona } from "@/hooks/usePersona";
-import { canUserUsePersona } from "@/lib/auth";
 
 export default function RoundtableLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { persona } = usePersona();
-  const { user } = useAuth();
-  const canAccess = persona === "sales" && canUserUsePersona(user, "sales");
+  const { isSuperAdmin } = useAuth();
+  const canAccess = persona === "sales" && isSuperAdmin;
 
   useEffect(() => {
     if (!canAccess) router.replace("/campaigns");

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -41,10 +41,7 @@ import {
   type LeadOriginSource,
 } from "@/lib/apiRouter";
 import { usePersona } from "@/hooks/usePersona";
-import { useAuth } from "@/hooks/useAuth";
-import { NormalUserEventLeadSheet } from "@/components/leads/NormalUserEventLeadSheet";
 import { LeadOriginTags } from "@/components/leads/LeadOriginTag";
-import { LEAD_GROUP_OPTIONS, type LeadGroup } from "@/lib/leads/leadTypes";
 
 const PAGE_SIZE_OPTIONS = [15, 25, 50, 100] as const;
 const SELECTED_CONTENT_GENERATION_LIMIT = 25;
@@ -2218,67 +2215,4 @@ function SuperAdminTotalLeads() {
   );
 }
 
-function CeoDatabasePage() {
-  const [activeLeadGroup, setActiveLeadGroup] = useState<LeadGroup>("sales");
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-
-  const switchLeadGroup = useCallback(
-    (next: LeadGroup) => {
-      if (next === activeLeadGroup) return;
-
-      setActiveLeadGroup(next);
-
-      const params = new URLSearchParams(searchParams.toString());
-      params.delete("event");
-      params.delete("lead");
-      params.delete("search");
-      params.delete("upload");
-      const nextQuery = params.toString();
-      router.replace(nextQuery ? `${pathname}?${nextQuery}` : pathname);
-    },
-    [activeLeadGroup, pathname, router, searchParams]
-  );
-
-  const leadGroupTabs = (
-    <Card className="rounded-2xl border border-white/80 bg-white/88 p-1.5 shadow-[0_12px_38px_-32px_rgba(15,23,42,0.65)] backdrop-blur-[12px]">
-      <p className="px-3 pb-1 pt-2 text-xs font-medium uppercase tracking-[0.16em] text-zinc-400">Lead Group</p>
-      <div className="grid gap-1 md:grid-cols-4">
-        {LEAD_GROUP_OPTIONS.map((tab) => {
-          const active = activeLeadGroup === tab.value;
-          return (
-            <button
-              key={tab.value}
-              type="button"
-              onClick={() => switchLeadGroup(tab.value)}
-              className={`h-11 rounded-xl px-4 text-sm font-semibold transition-all ${
-                active
-                  ? "bg-blue-600 text-white shadow-[0_14px_28px_-18px_rgba(37,99,235,0.9)]"
-                  : "bg-transparent text-zinc-600 hover:bg-zinc-50 hover:text-zinc-950"
-              }`}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
-    </Card>
-  );
-
-  const dataPersona = activeLeadGroup === "delegate" ? "delegates" : activeLeadGroup === "production" ? "production" : "sales";
-  return (
-    <NormalUserEventLeadSheet
-      dataPersona={dataPersona}
-      leadGroup={activeLeadGroup}
-      departmentTabs={leadGroupTabs}
-    />
-  );
-}
-
-export default function LeadsPage() {
-  const { isCeo, isSuperAdmin } = useAuth();
-  if (isSuperAdmin) return <SuperAdminTotalLeads />;
-  if (isCeo) return <CeoDatabasePage />;
-  return <NormalUserEventLeadSheet />;
-}
+export default SuperAdminTotalLeads;

@@ -96,45 +96,6 @@ export type DashboardOutreachTracking = {
   generatedAt?: string | null;
 };
 
-export type DashboardPersonalStatsItem = {
-  event: EventSummaryItem;
-  statusCounts: Record<string, number>;
-};
-
-export type DashboardPeriod = "daily" | "weekly" | "monthly" | "yearly";
-
-export type DashboardPersonalSummary = {
-  pipeline?: string;
-  period?: DashboardPeriod;
-  date?: string;
-  periodStart?: string | null;
-  periodEnd?: string | null;
-  generatedAt?: string | null;
-  statuses: WorkflowStatusDefinitionItem[];
-  items: DashboardPersonalStatsItem[];
-};
-
-export type DashboardKpiRunner = {
-  id: string;
-  name: string;
-  initials: string;
-  username?: string;
-  fullName?: string;
-  avatarUrl?: string | null;
-  avatarStorageObjectId?: string | null;
-  proposalCount: number;
-};
-
-export type DashboardKpiLeaderboard = {
-  pipeline?: string;
-  period?: DashboardPeriod;
-  date?: string;
-  periodStart?: string | null;
-  periodEnd?: string | null;
-  generatedAt?: string | null;
-  runners: DashboardKpiRunner[];
-};
-
 export type RecentCampaign = {
   id: string;
   name: string;
@@ -1602,27 +1563,6 @@ export async function getDashboardOutreachTracking(params: {
     ...data,
     dailyActivity: Array.isArray(data.dailyActivity) ? data.dailyActivity : [],
     items: Array.isArray(data.items) ? data.items : [],
-  };
-}
-
-export async function getDashboardPersonalSummary(params?: { date?: string; period?: DashboardPeriod }) {
-  const { data } = await apiClient.get<DashboardPersonalSummary>("/api/dashboard/personal-summary", {
-    params: { date: params?.date, period: params?.period },
-  });
-  return {
-    ...data,
-    statuses: Array.isArray(data.statuses) ? data.statuses : [],
-    items: Array.isArray(data.items) ? data.items : [],
-  };
-}
-
-export async function getDashboardKpiLeaderboard(params?: { date?: string; period?: DashboardPeriod }) {
-  const { data } = await apiClient.get<DashboardKpiLeaderboard>("/api/dashboard/kpi-leaderboard", {
-    params: { date: params?.date, period: params?.period },
-  });
-  return {
-    ...data,
-    runners: Array.isArray(data.runners) ? data.runners : [],
   };
 }
 
