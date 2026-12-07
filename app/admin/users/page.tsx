@@ -563,7 +563,7 @@ function UserCard({
 }
 
 export default function AdminUsersPage() {
-  const { isCeo, isSuperAdmin, user: currentUser } = useAuth();
+  const { isSuperAdmin, user: currentUser } = useAuth();
   const [activeTab, setActiveTab] = useState<AdminUsersTab>("users");
   const [activeDepartmentId, setActiveDepartmentId] = useState(departmentDefinitions[0]?.id || "");
   const [users, setUsers] = useState<AuthUser[]>([]);
@@ -685,25 +685,6 @@ export default function AdminUsersPage() {
     });
   }, [search, users]);
 
-  const visibleDepartments = useMemo(
-    () => departmentDefinitions.filter((department) => !(isCeo && department.id === "administration")),
-    [isCeo]
-  );
-
-  const roleOptions = useMemo(
-    () =>
-      availableRoles.filter((role) => {
-        if (isCeo && (role === "super_admin_user" || role === "ceo_user")) return false;
-        return true;
-      }),
-    [availableRoles, isCeo]
-  );
-
-  useEffect(() => {
-    if (visibleDepartments.some((department) => department.id === activeDepartmentId)) return;
-    setActiveDepartmentId(visibleDepartments[0]?.id || "");
-  }, [activeDepartmentId, visibleDepartments]);
-
   const stats = useMemo(() => {
     const active = users.filter((item) => item.isActive !== false).length;
     const superAdmins = users.filter((item) => item.role === "super_admin_user").length;
@@ -712,7 +693,7 @@ export default function AdminUsersPage() {
 
   const departmentGroups = useMemo(
     () =>
-      visibleDepartments.map((department) => {
+      departmentDefinitions.map((department) => {
         const rows = filteredUsers.filter((item) =>
           department.roles.includes(item.role) ||
           Boolean(department.assignment && item.departmentAssignments?.includes(department.assignment)) ||
@@ -722,7 +703,7 @@ export default function AdminUsersPage() {
         const normalUsers = rows.filter((item) => !isManagerRole(item.role));
         return { ...department, rows, managers, normalUsers };
       }),
-    [filteredUsers, visibleDepartments]
+    [filteredUsers]
   );
 
   const selectedDepartment = useMemo(
@@ -1106,14 +1087,14 @@ export default function AdminUsersPage() {
             </div>
 
             <div className="admin-actions xl:justify-end">
-              <Link href={isCeo ? "/dashboard" : "/choose-persona"}>
+              <Link href="/choose-persona">
                 <Button
                   type="button"
                   variant="outline"
                   className="h-10 border-zinc-300 bg-white/90 px-4 text-zinc-700 hover:bg-zinc-50"
                 >
                   <ArrowLeft className="mr-2 h-4 w-4" />
-                  {isCeo ? "Dashboard" : "Workspaces"}
+                  Workspaces
                 </Button>
               </Link>
 
@@ -1370,7 +1351,7 @@ export default function AdminUsersPage() {
                 <label className="text-xs font-semibold uppercase text-zinc-500">Department roles</label>
                 <UserRoleMultiSelect
                   selectedRoles={form.selectedRoles}
-                  roleOptions={roleOptions}
+                  roleOptions={availableRoles}
                   disabled={editingSelf}
                   onRolesChange={(selectedRoles) =>
                     setForm((prev) => ({
@@ -1709,7 +1690,7 @@ export default function AdminUsersPage() {
                       <label className="text-xs font-semibold text-zinc-600">Department roles</label>
                       <UserRoleMultiSelect
                         selectedRoles={form.selectedRoles}
-                        roleOptions={roleOptions}
+                        roleOptions={availableRoles}
                         disabled={editingSelf}
                         onRolesChange={(selectedRoles) =>
                           setForm((prev) => ({

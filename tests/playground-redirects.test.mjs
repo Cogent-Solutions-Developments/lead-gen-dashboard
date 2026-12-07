@@ -39,7 +39,7 @@ test("Playground API calls always use Sales even when a different persona is sto
   const modules = Object.fromEntries(["api", "apidele", "apiproduction", "apidelegatesales"].map(name => [
     `@/lib/${name}`, { listCampaigns: () => name },
   ]));
-  modules["@/lib/persona"] = { getStoredPersona: () => "production" };
+  modules["@/lib/persona"] = { getPersona: () => "production" };
   const context = { module: mod, exports: mod.exports, window: { location: { pathname: "/playground/campaigns" } },
     require: name => modules[name] ?? {},
   };

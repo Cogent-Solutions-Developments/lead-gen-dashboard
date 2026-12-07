@@ -16,12 +16,9 @@ import {
 import { SupernizoWordmark } from "@/components/brand/SupernizoWordmark";
 import { Button } from "@/components/ui/button";
 import { usePersona } from "@/hooks/usePersona";
-import { useAuth } from "@/hooks/useAuth";
-import { clearPersona, getStoredPersona } from "@/lib/persona";
+import { clearPersona, type Persona } from "@/lib/persona";
 import { clearAuthSession } from "@/lib/auth";
 import { toast } from "sonner";
-
-type PersonaValue = "sales" | "delegate-sales" | "delegates" | "production";
 
 const workspaceCards = [
   {
@@ -111,15 +108,7 @@ function AdminRoleIllustration() {
 export default function ChoosePersonaPage() {
   const router = useRouter();
   const { persona, setPersona } = usePersona();
-  const { isSuperAdmin } = useAuth();
-  const stored = getStoredPersona();
-
-  const currentPersona: PersonaValue =
-    stored === "delegate-sales" || stored === "delegates" || stored === "production" || stored === "sales" ? stored : "sales";
-  const activePersona =
-    persona === "delegate-sales" || persona === "delegates" || persona === "production" || persona === "sales" ? persona : currentPersona;
-  const availableWorkspaceCards = isSuperAdmin ? workspaceCards : [];
-  const selectPersona = (next: PersonaValue) => {
+  const selectPersona = (next: Persona) => {
     setPersona(next);
     router.push("/campaigns");
   };
@@ -145,11 +134,11 @@ export default function ChoosePersonaPage() {
         <SupernizoWordmark tone="dark" size="sm" />
 
         <div className="flex items-center gap-2">
-          <Link href={isSuperAdmin ? "/admin" : "/campaigns"}>
+          <Link href="/admin">
             <Button
               variant="outline"
               className="h-10 w-10 rounded-xl border-slate-200 bg-white/90 p-0 text-slate-600 shadow-sm hover:bg-blue-50 hover:text-blue-700"
-              aria-label={isSuperAdmin ? "Go to Admin Panel" : "Go to department workspace"}
+              aria-label="Go to Admin Panel"
             >
               <Home className="h-4 w-4" />
             </Button>
@@ -177,7 +166,6 @@ export default function ChoosePersonaPage() {
           </h1>
 
           <div className="mt-7">
-            {isSuperAdmin ? (
               <Link
                 href="/admin"
                 className="group block overflow-hidden rounded-2xl border border-blue-100 bg-blue-600 text-white shadow-[0_26px_64px_-44px_rgba(37,99,235,0.95)] transition-all hover:-translate-y-0.5 hover:bg-blue-700 hover:shadow-[0_34px_76px_-46px_rgba(37,99,235,0.95)]"
@@ -197,18 +185,13 @@ export default function ChoosePersonaPage() {
                   </span>
                 </span>
               </Link>
-            ) : null}
           </div>
-          {isSuperAdmin && (
             <Link href="/admin/lead-intelligence" className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-blue-200 bg-white p-3.5 text-blue-950 transition hover:bg-blue-50">
               <span className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50"><BarChart3 className="h-5 w-5 text-blue-600" /></span><span><span className="block text-base font-semibold">Status Outreach</span><span className="mt-0.5 block text-xs text-slate-500">Lead status & status-based messages</span></span></span><ArrowRight className="h-4 w-4 shrink-0" />
             </Link>
-          )}
-          {isSuperAdmin && (
             <Link href="/playground" className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-blue-200 bg-white p-3.5 text-blue-950 transition hover:bg-blue-50">
               <span className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50"><FlaskConical className="h-5 w-5 text-blue-600" /></span><span><span className="block text-base font-semibold">Playground</span><span className="mt-0.5 block text-xs text-slate-500">Campaigns & mail delivery</span></span></span><ArrowRight className="h-4 w-4 shrink-0" />
             </Link>
-          )}
           <AdminRoleIllustration />
         </motion.section>
 
@@ -221,9 +204,9 @@ export default function ChoosePersonaPage() {
           </div>
 
           <div className="grid flex-1 gap-3 sm:grid-cols-2">
-            {availableWorkspaceCards.map((workspace, index) => {
+            {workspaceCards.map((workspace, index) => {
               const Icon = workspace.icon;
-              const isActive = activePersona === workspace.id;
+              const isActive = persona === workspace.id;
 
               return (
                 <motion.button

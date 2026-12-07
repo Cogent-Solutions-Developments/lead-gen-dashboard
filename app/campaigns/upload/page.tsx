@@ -17,7 +17,7 @@ import { buildCampaignDetailHref, CAMPAIGN_KIND_QUERY_PARAM, ROUNDTABLE_PATH } f
 import { persistCampaignUploadSummary } from "@/lib/campaignUploadSummary";
 import { useAuth } from "@/hooks/useAuth";
 import { usePersona } from "@/hooks/usePersona";
-import { getCachedAuthUserDisplayName, listActiveEventRegistry, listAdminEvents, type AdminEventItem } from "@/lib/auth";
+import { getCachedAuthUserDisplayName, listAdminEvents, type AdminEventItem } from "@/lib/auth";
 import { LEAD_TYPE_OPTIONS, type LeadType } from "@/lib/leads/leadTypes";
 
 const leadSheetAccept = ".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -78,9 +78,9 @@ function CampaignUploadForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { persona } = usePersona();
-  const { isSuperAdmin, user } = useAuth();
+  const { user } = useAuth();
   const isRoundtable = searchParams.get(CAMPAIGN_KIND_QUERY_PARAM) === "roundtable";
-  const canUploadRoundtable = isSuperAdmin && persona === "sales";
+  const canUploadRoundtable = persona === "sales";
   const leadSheetInputRef = useRef<HTMLInputElement | null>(null);
   const submittingRef = useRef(false);
 
@@ -94,13 +94,8 @@ function CampaignUploadForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    if (!user) return;
-    if (isRoundtable && !canUploadRoundtable) {
-      router.replace(persona === "sales" ? ROUNDTABLE_PATH : "/campaigns");
-    } else if (!isSuperAdmin) {
-      router.replace("/my-leads?upload=1");
-    }
-  }, [canUploadRoundtable, isRoundtable, isSuperAdmin, persona, router, user]);
+    if (isRoundtable && !canUploadRoundtable) router.replace("/campaigns");
+  }, [canUploadRoundtable, isRoundtable, router]);
 
   useEffect(() => {
     if (!user || isRoundtable) return;
@@ -108,7 +103,7 @@ function CampaignUploadForm() {
     const loadEvents = async () => {
       setEventsLoading(true);
       try {
-        const rows = isSuperAdmin ? await listAdminEvents(true) : await listActiveEventRegistry();
+        const rows = await listAdminEvents(true);
         if (!active) return;
         setEvents(rows);
       } catch (error: unknown) {
@@ -127,7 +122,7 @@ function CampaignUploadForm() {
     return () => {
       active = false;
     };
-  }, [isRoundtable, isSuperAdmin, user]);
+  }, [isRoundtable, user]);
 
   const selectedEvent = useMemo(
     () => events.find((item) => item.id === selectedEventId) ?? null,
@@ -135,7 +130,7 @@ function CampaignUploadForm() {
   );
   const displayName = getDisplayName(user);
   const firstName = displayName.split(/\s+/)[0] || "there";
-  const pageTitle = isRoundtable ? "Roundtable Campaign Upload" : isSuperAdmin ? "Campaign Upload" : "Upload Leads";
+  const pageTitle = isRoundtable ? "Roundtable Campaign Upload" : "Campaign Upload";
 
   const validateLeadSheet = (file: File | null) => {
     if (!file) return "A CSV or XLSX lead sheet is required.";
@@ -216,13 +211,7 @@ function CampaignUploadForm() {
         description: `${response.importSummary.importedLeads} leads are ready for review.`,
       });
 
-      if (!isSuperAdmin && response.canonicalEventKey) {
-        router.push(`/leads?event=${encodeURIComponent(response.canonicalEventKey)}`);
-      } else if (!isSuperAdmin) {
-        router.push("/campaigns");
-      } else {
-        router.push(buildCampaignDetailHref(response.id, 1, isRoundtable ? "roundtable" : undefined));
-      }
+      router.push(buildCampaignDetailHref(response.id, 1, isRoundtable ? "roundtable" : undefined));
     } catch (error: unknown) {
       toast.error("Failed to upload campaign", {
         description: getApiErrorMessage(error),
@@ -241,7 +230,7 @@ function CampaignUploadForm() {
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <Link
-              href={isRoundtable ? ROUNDTABLE_PATH : "/dashboard"}
+              href={isRoundtable ? ROUNDTABLE_PATH : "/admin"}
               className="inline-flex items-center text-xs font-medium text-zinc-400 transition-colors hover:text-zinc-950"
             >
               <ArrowLeft className="mr-2 h-3 w-3" />

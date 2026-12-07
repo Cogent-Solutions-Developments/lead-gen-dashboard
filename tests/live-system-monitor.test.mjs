@@ -56,8 +56,7 @@ test("Settings owns both tools while old Operations links keep working", () => {
   assert.match(sidebar, /pathname\.startsWith\("\/settings\/"\)/);
   assert.match(read("app/admin/system-operations/page.tsx"), /redirect\("\/settings\/system-operations"\)/);
   assert.match(read("components/settings/SystemOperations.tsx"), /if \(!isSuperAdmin\)/);
-  assert.match(read("app/settings/system-monitor/page.tsx"), /isSuperAdmin[\s\S]*?<AdminPanelShell><LiveSystemMonitor/);
-  assert.match(read("app/settings/system-monitor/page.tsx"), /<LegacySystemMonitorPage/);
+  assert.match(read("app/settings/system-monitor/page.tsx"), /<AdminPanelShell><LiveSystemMonitor/);
 });
 
 function renderMonitor({ traffic = null, health = null, error = null, suspended = null, live = true } = {}) {

@@ -5,7 +5,7 @@ import test from "node:test";
 const { canDeleteEventInquiry, isInquiryDeleteConfirmed } = await import(
   new URL("../lib/eventSubmissionDeletion.ts", import.meta.url).href
 );
-const page = readFileSync(new URL("../app/event-submissions/page.tsx", import.meta.url), "utf8");
+const page = readFileSync(new URL("../app/admin/event-submissions/page.tsx", import.meta.url), "utf8");
 const dialog = readFileSync(new URL("../components/event-submissions/DeleteEventInquiryDialog.tsx", import.meta.url), "utf8");
 const api = readFileSync(new URL("../lib/eventSubmissionsApi.ts", import.meta.url), "utf8");
 

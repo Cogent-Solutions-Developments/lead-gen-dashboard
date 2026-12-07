@@ -5653,21 +5653,8 @@ function CampaignDetailView({ campaignId, isRoundtable }: { campaignId: string; 
   );
 }
 
-function NormalUserCampaignDetailRedirect() {
-  const router = useRouter();
-
-  useEffect(() => {
-    router.replace("/campaigns");
-  }, [router]);
-
-  return null;
-}
-
 export default function CampaignDetailPage() {
   const { id } = useParams<{ id: string }>();
   const isRoundtable = usePathname().startsWith(`${ROUNDTABLE_PATH}/`);
-  const { isSuperAdmin } = useAuth();
-  return isSuperAdmin || isRoundtable
-    ? <CampaignDetailView key={id} campaignId={id} isRoundtable={isRoundtable} />
-    : <NormalUserCampaignDetailRedirect />;
+  return <CampaignDetailView key={id} campaignId={id} isRoundtable={isRoundtable} />;
 }

@@ -9,19 +9,12 @@ import { toast } from "sonner";
 import { SupernizoWordmark } from "@/components/brand/SupernizoWordmark";
 import { Button } from "@/components/ui/button";
 import {
-  getAuthLandingPath,
-  getStoredAuthSession,
-  isCeoRole,
   isMfaLoginChallenge,
   loginWithPassword,
-  forcedPersonaForUser,
-  personaForRole,
   verifyMfaLogin,
   verifyMfaRecoveryCode,
-  type AuthSession,
   type MfaLoginChallenge,
 } from "@/lib/auth";
-import { setPersona } from "@/lib/persona";
 
 const LOGIN_REVEAL_DELAY_MS = 6000;
 const HERO_GIF_SRC = "/videos/supernizo-figure-cropped.webp";
@@ -67,28 +60,6 @@ export default function SignInPage() {
         };
 
   useEffect(() => {
-    let active = true;
-
-    const checkSession = async () => {
-      const session = getStoredAuthSession();
-      if (!active || !session) return;
-      const forcedPersona = forcedPersonaForUser(session.user) ?? personaForRole(session.user.role);
-      if (forcedPersona) {
-        setPersona(forcedPersona);
-      } else if (isCeoRole(session.user.role)) {
-        setPersona("ceo");
-      }
-      router.replace(getAuthLandingPath(session.user.role));
-    };
-
-    checkSession();
-
-    return () => {
-      active = false;
-    };
-  }, [router]);
-
-  useEffect(() => {
     if (prefersReducedMotion) {
       setShowLogin(true);
       return;
@@ -107,16 +78,9 @@ export default function SignInPage() {
     return () => mediaQuery.removeEventListener("change", syncLaptopViewport);
   }, []);
 
-  const completeSignIn = (session: AuthSession) => {
-    const forcedPersona = forcedPersonaForUser(session.user) ?? personaForRole(session.user.role);
-    if (forcedPersona) {
-      setPersona(forcedPersona);
-    } else if (isCeoRole(session.user.role)) {
-      setPersona("ceo");
-    }
-
+  const completeSignIn = () => {
     toast.success("Signed in successfully.");
-    router.replace(getAuthLandingPath(session.user.role));
+    router.replace("/choose-persona");
   };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -138,7 +102,7 @@ export default function SignInPage() {
         return;
       }
 
-      completeSignIn(result);
+      completeSignIn();
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Unable to sign in.";
       toast.error("Sign in failed", { description: message });
@@ -162,10 +126,12 @@ export default function SignInPage() {
 
     setLoading(true);
     try {
-      const session = useRecoveryCode
-        ? await verifyMfaRecoveryCode(mfaChallenge.challengeId, code)
-        : await verifyMfaLogin(mfaChallenge.challengeId, code);
-      completeSignIn(session);
+      if (useRecoveryCode) {
+        await verifyMfaRecoveryCode(mfaChallenge.challengeId, code);
+      } else {
+        await verifyMfaLogin(mfaChallenge.challengeId, code);
+      }
+      completeSignIn();
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Unable to verify MFA.";
       toast.error("Verification failed", { description: message });

@@ -2,12 +2,7 @@ import { playgroundApiUrl } from "@/lib/playgroundScope";
 import { AxiosHeaders, type InternalAxiosRequestConfig } from "axios";
 import { getLocalDevNgrokHeaders } from "@/lib/devNgrok";
 import { invalidateCampaignPages } from "./campaignPageCache";
-import type { Persona } from "@/lib/persona";
-import {
-  attachTeamLeadRequestHeaders,
-  clearTeamLeadRequestScope,
-  type TeamLeadLifecycleStatus,
-} from "@/lib/teamLeads";
+type UserLifecycleStatus = "active" | "inactive" | "resigned" | "terminated";
 
 export type AuthRole =
   | "super_admin_user"
@@ -46,7 +41,7 @@ export type AuthUser = {
   lastLoginAt?: string | null;
   timeZone?: string;
   mfaEnabled?: boolean;
-  lifecycleStatus?: TeamLeadLifecycleStatus;
+  lifecycleStatus?: UserLifecycleStatus;
   deactivatedAt?: string | null;
   deactivationReason?: string;
   departmentAssignments?: string[];
@@ -97,7 +92,7 @@ export type AuthUserCreateInput = {
   departmentAssignments?: string[];
   fullName?: string;
   isActive?: boolean;
-  lifecycleStatus?: TeamLeadLifecycleStatus;
+  lifecycleStatus?: UserLifecycleStatus;
   deactivationReason?: string;
 };
 
@@ -193,61 +188,6 @@ export type AdminClientCredentialUpdateInput = {
   clearExpiresAt?: boolean;
   isActive?: boolean;
   notes?: string;
-};
-
-export type ClientDashboardLead = {
-  leadIdentityKey?: string | null;
-  workflowStatus?: string | null;
-  workflowStatusLabel?: string | null;
-  updatedAt?: string | null;
-  name: string;
-  designation: string;
-  company: string;
-};
-
-export type ClientDashboardProgress = {
-  total: number;
-  items: ClientDashboardLead[];
-};
-
-export type ClientDashboardEvent = {
-  credential: {
-    id: string;
-    companyName: string;
-    eventType: string;
-    expiresAt?: string | null;
-  };
-  event: AdminEventItem;
-  latestAgenda?: {
-    id: string;
-    eventRegistryId: string;
-    name: string;
-    mime?: string | null;
-    sizeBytes: number;
-    downloadUrl?: string | null;
-    createdAt?: string | null;
-    isLatest?: boolean;
-  } | null;
-  delegateProgress: {
-    confirmed: ClientDashboardProgress;
-    inReview: ClientDashboardProgress;
-  };
-};
-
-export type ClientDashboardResponse = {
-  user: Pick<AuthUser, "id" | "username" | "fullName" | "role">;
-  events: ClientDashboardEvent[];
-  total: number;
-};
-
-export type BusinessWorkspaceSlug = "marketing" | "operations" | "finance";
-
-export type BusinessWorkspaceDashboard = {
-  workspace: BusinessWorkspaceSlug | string;
-  title: string;
-  status: "foundation_ready" | string;
-  features: string[];
-  capabilities: string[];
 };
 
 export type MyProfile = AuthUser & {
@@ -525,227 +465,6 @@ export type SystemMonitorSnapshot = {
   warnings?: SystemMonitorWarning[];
 };
 
-export type AdminUserPerformancePeriod = "daily" | "weekly" | "monthly" | "yearly";
-
-export type AdminUserPerformanceRunner = {
-  userId?: string | null;
-  id?: string | null;
-  username?: string | null;
-  fullName?: string | null;
-  full_name?: string | null;
-  name?: string | null;
-  role?: AuthRole | string | null;
-  avatarUrl?: string | null;
-  avatar_url?: string | null;
-  total?: number;
-  count?: number;
-  value?: number;
-  kpiCount?: number;
-  kpi_count?: number;
-  metricValue?: number;
-  metric_value?: number;
-  rank?: number;
-  revenueUsd?: number;
-};
-
-export type AdminUserPerformanceCluster = {
-  pipeline: "sales" | "delegate" | "production" | string;
-  label: string;
-  role: AuthRole | string;
-  metricKey: string;
-  metricLabel: string;
-  accent: string;
-  ownerUserId?: string | null;
-  total: number;
-  activeUsers: number;
-  contributors: number;
-  averagePerUser: number;
-  revenueUsd?: number;
-  topUser?: AdminUserPerformanceRunner | Record<string, unknown> | null;
-  runners: AdminUserPerformanceRunner[];
-};
-
-export type AdminUserPerformanceSummary = {
-  totalKpis: number;
-  activeUsers: number;
-  contributors: number;
-  averagePerUser: number;
-  topPipeline?: AdminUserPerformanceCluster | Record<string, unknown> | null;
-  topUser?: AdminUserPerformanceRunner | Record<string, unknown> | null;
-  revenueUsd?: number;
-};
-
-export type ManagerUserPerformanceActivity = {
-  id?: string | null;
-  pipeline: string;
-  workflowStatus?: string | null;
-  workflowStatusLabel?: string | null;
-  comment?: string | null;
-  commentUpdatedAt?: string | null;
-  commentUpdatedByUserId?: string | null;
-  commentUpdatedByUsername?: string | null;
-  commentUpdatedByUserDisplayName?: string | null;
-  commentHistoryCount?: number | null;
-  taskOwnerUserId?: string | null;
-  taskOwnerUsername?: string | null;
-  taskOwnerDisplayName?: string | null;
-  taskOwnerIsActive?: boolean | null;
-  isTakeoverExecution?: boolean | null;
-  dealAmountUsd?: number | string | null;
-  updatedAt?: string | null;
-  user?: {
-    id?: string | null;
-    name?: string | null;
-    initials?: string | null;
-  } | null;
-  event?: {
-    canonicalEventKey?: string | null;
-    canonicalEventName?: string | null;
-  } | null;
-  lead?: {
-    id?: string | null;
-    name?: string | null;
-    designation?: string | null;
-    company?: string | null;
-    email?: string | null;
-    phone?: string | null;
-    linkedinUrl?: string | null;
-  } | null;
-};
-
-export type AdminUserPerformanceResponse = {
-  period: AdminUserPerformancePeriod | string;
-  date: string;
-  periodStart?: string | null;
-  periodEnd?: string | null;
-  generatedAt?: string | null;
-  summary: AdminUserPerformanceSummary;
-  clusters: AdminUserPerformanceCluster[];
-  activities?: ManagerUserPerformanceActivity[];
-  activityTotal?: number;
-};
-
-export type ManagerPerformancePeriod = "daily" | "weekly" | "monthly" | "yearly";
-
-export type ManagerPerformanceTeamUser = {
-  id: string;
-  username: string;
-  fullName: string;
-  role: "sales_user" | "delegate_user" | "production_user" | string;
-  designation?: string | null;
-  avatarUrl?: string | null;
-  isActive?: boolean;
-  lastLoginAt?: string | null;
-};
-
-export type ManagerPerformanceLeadSnapshot = {
-  employeeName: string;
-  title?: string | null;
-  company?: string | null;
-  email?: string | null;
-  phone?: string | null;
-  linkedinUrl?: string | null;
-  companyUrl?: string | null;
-  category?: string | null;
-};
-
-export type ManagerPerformanceActivity = {
-  id: string;
-  userId: string;
-  username: string;
-  userDisplayName: string;
-  leadId: string;
-  leadIdentityKey: string;
-  canonicalEventKey: string;
-  canonicalEventName: string;
-  leadSnapshot: ManagerPerformanceLeadSnapshot;
-  type?: "workflow-status" | "manual-lead" | "content-generation" | "contact-action" | string | null;
-  workflowStatus?: string | null;
-  workflowStatusLabel?: string | null;
-  comment?: string | null;
-  commentUpdatedAt?: string | null;
-  commentUpdatedByUserId?: string | null;
-  commentUpdatedByUsername?: string | null;
-  commentUpdatedByUserDisplayName?: string | null;
-  commentHistoryCount?: number | null;
-  updatedByUserIsActive?: boolean | null;
-  taskOwnerUserId?: string | null;
-  taskOwnerUsername?: string | null;
-  taskOwnerDisplayName?: string | null;
-  taskOwnerIsActive?: boolean | null;
-  isTakeoverExecution?: boolean | null;
-  dealAmountUsd?: number | string | null;
-  channel?: "email" | "whatsapp" | "phone" | "linkedin" | "website" | null;
-  createdAt: string;
-};
-
-export type ManagerTouchedLead = ManagerPerformanceLeadSnapshot & {
-  leadId: string;
-  canonicalEventKey: string;
-  canonicalEventName: string;
-  currentWorkflowStatus: string;
-  currentWorkflowStatusLabel?: string | null;
-  firstTouchedAt: string;
-  lastTouchedAt: string;
-  touchCount: number;
-  activities: ManagerPerformanceActivity[];
-};
-
-export type ManagerPerformanceTotals = {
-  activityCount: number;
-  touchedLeadCount: number;
-  manualLeadCount: number;
-  workflowUpdateCount: number;
-  contentGeneratedCount?: number;
-  contactActionCount?: number;
-  kpiCount: number;
-  revenueUsd?: number;
-};
-
-export type ManagerUserPerformance = {
-  userId: string;
-  username: string;
-  fullName: string;
-  totals: ManagerPerformanceTotals;
-  statusCounts: Record<string, number>;
-  touchedLeads: ManagerTouchedLead[];
-};
-
-export type ManagerPerformanceResponse = {
-  period: {
-    key: ManagerPerformancePeriod;
-    start: string;
-    end: string;
-    timezone: string;
-  };
-  managerScope: {
-    persona: "sales" | "delegates" | "production" | string;
-    managerUserId: string;
-    managerName: string;
-  };
-  teamUsers: ManagerPerformanceTeamUser[];
-  summary: {
-    totalUsers: number;
-    activeUsers: number;
-    activityCount: number;
-    touchedLeadCount: number;
-    manualLeadCount: number;
-    workflowUpdateCount: number;
-    contentGeneratedCount?: number;
-    contactActionCount?: number;
-    kpiTotal: number;
-    revenueUsd?: number;
-  };
-  perUserPerformance: ManagerUserPerformance[];
-  activities: ManagerPerformanceActivity[];
-  pagination?: {
-    limit: number;
-    offset: number;
-    activityTotal: number;
-    hasMore: boolean;
-  };
-};
-
 export type SystemOperationLogService = {
   service: string;
   source?: "file" | "docker" | string;
@@ -926,87 +645,6 @@ export function isSuperAdminRole(role: AuthRole | null | undefined) {
   return role === "super_admin_user";
 }
 
-export function isCeoRole(role: AuthRole | null | undefined) {
-  return role === "ceo_user";
-}
-
-export function isAdminLikeRole(role: AuthRole | null | undefined) {
-  return isSuperAdminRole(role) || isCeoRole(role);
-}
-
-export function isClientRole(role: AuthRole | null | undefined) {
-  return role === "client_user";
-}
-
-export function isBusinessRole(role: AuthRole | null | undefined) {
-  return role === "marketing_user" || role === "operational_user" || role === "finance_user";
-}
-
-export function isManagerRole(role: AuthRole | null | undefined) {
-  return role === "sales_manager_user" || role === "delegate_manager_user" || role === "production_manager_user" || role === "delegate_sales_manager_user";
-}
-
-export function personaForRole(role: AuthRole | null | undefined): Persona | null {
-  if (role === "sales_user" || role === "sales_manager_user") return "sales";
-  if (role === "delegate_user" || role === "delegate_manager_user") return "delegates";
-  if (role === "production_user" || role === "production_manager_user") return "production";
-  if (role === "delegate_sales_user" || role === "delegate_sales_manager_user") return "delegate-sales";
-  return null;
-}
-
-export const DELEGATE_SALES_DEPARTMENT = "delegate_sales";
-
-export function hasDelegateSalesAssignment(user: Pick<AuthUser, "departmentAssignments"> | null | undefined) {
-  return Boolean(user?.departmentAssignments?.includes(DELEGATE_SALES_DEPARTMENT));
-}
-
-const ASSIGNMENT_PERSONAS: Record<string, Persona> = {
-  sales: "sales",
-  delegate_sales: "delegate-sales",
-  delegate: "delegates",
-  production: "production",
-};
-
-export function availablePersonasForUser(user: AuthUser | null | undefined): Persona[] {
-  if (!user) return [];
-  if (isSuperAdminRole(user.role)) return ["sales", "delegate-sales", "delegates", "production"];
-  if (isCeoRole(user.role)) return ["ceo"];
-  return Array.from(new Set([
-    personaForRole(user.role),
-    ...(user.departmentAssignments || []).map((assignment) => ASSIGNMENT_PERSONAS[assignment]),
-  ].filter((value): value is Persona => Boolean(value))));
-}
-
-export function canUserUsePersona(user: AuthUser | null | undefined, persona: Persona | null) {
-  if (!user || !persona) return false;
-  return availablePersonasForUser(user).includes(persona);
-}
-
-export function forcedPersonaForUser(user: AuthUser | null | undefined): Persona | null {
-  const available = availablePersonasForUser(user);
-  return available.length === 1 ? available[0] : null;
-}
-
-export function businessWorkspaceForRole(role: AuthRole | null | undefined): BusinessWorkspaceSlug | null {
-  if (role === "marketing_user") return "marketing";
-  if (role === "operational_user") return "operations";
-  if (role === "finance_user") return "finance";
-  return null;
-}
-
-export function canRoleUsePersona(role: AuthRole | null | undefined, persona: Persona | null) {
-  if (!role || !persona) return false;
-  if (isSuperAdminRole(role)) return persona !== "ceo";
-  if (isCeoRole(role)) return persona === "ceo";
-  return personaForRole(role) === persona;
-}
-
-export function getAuthLandingPath(role: AuthRole | null | undefined) {
-  const workspace = businessWorkspaceForRole(role);
-  if (workspace) return `/business/${workspace}`;
-  return isSuperAdminRole(role) ? "/choose-persona" : "/dashboard";
-}
-
 export function isAuthenticationFailure(error: unknown) {
   return Boolean(error && typeof error === "object" && (error as AuthError).status === 401);
 }
@@ -1147,6 +785,7 @@ export function getStoredAuthSession(): AuthSession | null {
       return null;
     }
     const user = normalizeUser(parsed.user);
+    if (!isSuperAdminRole(user.role)) return null;
     const cachedFullName = getCachedAuthUserDisplayName(user);
 
     return {
@@ -1162,7 +801,7 @@ export function getStoredAuthSession(): AuthSession | null {
   }
 }
 
-export function setAuthSession(session: AuthSession) {
+function setAuthSession(session: AuthSession) {
   if (typeof window === "undefined") return;
   const user = normalizeUser(session.user);
   cacheAuthUserDisplayName(user);
@@ -1182,6 +821,11 @@ export function updateStoredAuthUser(user: AuthUser) {
   if (!session) return;
 
   const nextUser = normalizeUser(user);
+  if (!isSuperAdminRole(nextUser.role)) {
+    clearAuthSession();
+    return;
+  }
+
   const existingFullName = session.user.fullName?.trim() || "";
   const cachedFullName =
     getCachedAuthUserDisplayName(nextUser) ||
@@ -1200,7 +844,6 @@ export function updateStoredAuthUser(user: AuthUser) {
 export function clearAuthSession() {
   if (typeof window === "undefined") return;
   invalidateCampaignPages();
-  clearTeamLeadRequestScope();
   window.localStorage.removeItem(STORAGE_KEY);
   emitAuthChange();
 }
@@ -1237,7 +880,7 @@ export function attachAuthToken(config: InternalAxiosRequestConfig) {
     headers.set("Authorization", `Bearer ${token}`);
   }
   config.headers = headers;
-  return attachTeamLeadRequestHeaders(config);
+  return config;
 }
 
 async function parseResponse<T>(response: Response): Promise<T> {
@@ -1469,6 +1112,14 @@ export function isMfaLoginChallenge(value: LoginResult): value is MfaLoginChalle
   return Boolean((value as MfaLoginChallenge)?.mfaRequired && (value as MfaLoginChallenge)?.challengeId);
 }
 
+function completeLightLogin(session: AuthSession): AuthSession {
+  if (!isSuperAdminRole(session.user.role)) {
+    throw new Error("Supernizo Light is available to super administrators only.");
+  }
+  setAuthSession(session);
+  return session;
+}
+
 export async function loginWithPassword(username: string, password: string): Promise<LoginResult> {
   const data = await authRequest<
     | {
@@ -1501,8 +1152,7 @@ export async function loginWithPassword(username: string, password: string): Pro
       user: AuthUser;
     }
   );
-  setAuthSession(session);
-  return session;
+  return completeLightLogin(session);
 }
 
 export async function verifyMfaLogin(challengeId: string, code: string) {
@@ -1517,8 +1167,7 @@ export async function verifyMfaLogin(challengeId: string, code: string) {
     body: JSON.stringify({ challengeId, code }),
   });
   const session = normalizeAuthSession(data);
-  setAuthSession(session);
-  return session;
+  return completeLightLogin(session);
 }
 
 export async function verifyMfaRecoveryCode(challengeId: string, recoveryCode: string) {
@@ -1533,8 +1182,7 @@ export async function verifyMfaRecoveryCode(challengeId: string, recoveryCode: s
     body: JSON.stringify({ challengeId, recoveryCode }),
   });
   const session = normalizeAuthSession(data);
-  setAuthSession(session);
-  return session;
+  return completeLightLogin(session);
 }
 
 export async function getMfaStatus() {
@@ -1706,62 +1354,6 @@ function normalizeAdminClientCredential(raw: unknown): AdminClientCredential {
         }
       : undefined,
     event,
-  };
-}
-
-function normalizeClientProgress(raw: unknown): ClientDashboardProgress {
-  const source = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  const items = Array.isArray(source.items) ? source.items : [];
-  return {
-    total: Number(source.total ?? items.length) || 0,
-    items: items.map((item) => {
-      const row = (item && typeof item === "object" ? item : {}) as Record<string, unknown>;
-      return {
-        leadIdentityKey: row.leadIdentityKey == null ? null : String(row.leadIdentityKey),
-        workflowStatus: row.workflowStatus == null ? null : String(row.workflowStatus),
-        workflowStatusLabel: row.workflowStatusLabel == null ? null : String(row.workflowStatusLabel),
-        updatedAt: row.updatedAt == null ? null : String(row.updatedAt),
-        name: String(row.name || ""),
-        designation: String(row.designation || ""),
-        company: String(row.company || ""),
-      };
-    }),
-  };
-}
-
-function normalizeClientDashboardEvent(raw: unknown): ClientDashboardEvent {
-  const source = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  const credential = (source.credential && typeof source.credential === "object" ? source.credential : {}) as Record<string, unknown>;
-  const latestAgenda = source.latestAgenda && typeof source.latestAgenda === "object"
-    ? (source.latestAgenda as Record<string, unknown>)
-    : null;
-  const progress = (source.delegateProgress && typeof source.delegateProgress === "object"
-    ? source.delegateProgress
-    : {}) as Record<string, unknown>;
-  return {
-    credential: {
-      id: String(credential.id || ""),
-      companyName: String(credential.companyName || ""),
-      eventType: String(credential.eventType || "conference"),
-      expiresAt: credential.expiresAt == null ? null : String(credential.expiresAt),
-    },
-    event: normalizeAdminEvent(source.event),
-    latestAgenda: latestAgenda
-      ? {
-          id: String(latestAgenda.id || ""),
-          eventRegistryId: String(latestAgenda.eventRegistryId || ""),
-          name: String(latestAgenda.name || "agenda.pdf"),
-          mime: latestAgenda.mime == null ? null : String(latestAgenda.mime),
-          sizeBytes: Number(latestAgenda.sizeBytes ?? 0) || 0,
-          downloadUrl: latestAgenda.downloadUrl == null ? null : String(latestAgenda.downloadUrl),
-          createdAt: latestAgenda.createdAt == null ? null : String(latestAgenda.createdAt),
-          isLatest: latestAgenda.isLatest !== false,
-        }
-      : null,
-    delegateProgress: {
-      confirmed: normalizeClientProgress(progress.confirmed),
-      inReview: normalizeClientProgress(progress.inReview),
-    },
   };
 }
 
@@ -1953,20 +1545,6 @@ export async function revokeAdminClientCredential(id: string) {
   return { ...data, credential: normalizeAdminClientCredential(data.credential) };
 }
 
-export async function getClientDashboard() {
-  const data = await authRequest<ClientDashboardResponse>("/api/client/dashboard");
-  const source = (data && typeof data === "object" ? data : {}) as ClientDashboardResponse;
-  return {
-    ...source,
-    events: Array.isArray(source.events) ? source.events.map(normalizeClientDashboardEvent) : [],
-    total: Number(source.total ?? source.events?.length ?? 0) || 0,
-  };
-}
-
-export async function getBusinessWorkspaceDashboard(workspace: BusinessWorkspaceSlug) {
-  return authRequest<BusinessWorkspaceDashboard>(`/api/business/${workspace}/dashboard`);
-}
-
 function normalizeAdminStorageObject(raw: unknown): AdminStorageObjectItem {
   const source = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const meta = source.meta && typeof source.meta === "object" ? (source.meta as Record<string, unknown>) : {};
@@ -2128,188 +1706,6 @@ export async function fetchLiveSystemMonitor(minutes: number, signal?: AbortSign
     }
     throw error;
   }
-}
-
-export async function fetchAdminUserPerformance(options: {
-  period?: AdminUserPerformancePeriod;
-  date?: string;
-} = {}) {
-  const params = new URLSearchParams();
-  if (options.period) params.set("period", options.period);
-  if (options.date) params.set("date", options.date);
-  const suffix = params.toString() ? `?${params.toString()}` : "";
-  return authRequest<AdminUserPerformanceResponse>(`/api/admin/user-performance${suffix}`);
-}
-
-function managerPerformancePipeline(persona?: string) {
-  const normalized = String(persona || "").trim().toLowerCase();
-  if (normalized === "delegate-sales" || normalized === "delegate_sales") return "delegate_sales";
-  if (normalized === "delegates") return "delegate";
-  if (normalized === "production") return "production";
-  return "sales";
-}
-
-function managerPerformanceMetric(pipeline: string) {
-  if (pipeline === "delegate_sales") {
-    return { metricKey: "proposal-sent", metricLabel: "Proposals Sent", accent: "#7c3aed", label: "Delegate Sales" };
-  }
-  if (pipeline === "sales") {
-    return { metricKey: "proposal-sent", metricLabel: "Proposals Sent", accent: "#2563eb", label: "Sales" };
-  }
-  if (pipeline === "production") {
-    return { metricKey: "confirmed", metricLabel: "Confirmed", accent: "#f97316", label: "Production" };
-  }
-  return { metricKey: "confirmed", metricLabel: "Confirmed", accent: "#14b8a6", label: "Delegate" };
-}
-
-function managerInitials(value: string) {
-  const words = String(value || "").trim().split(/\s+/).filter(Boolean);
-  if (!words.length) return "U";
-  return words.slice(0, 2).map((word) => word[0]?.toUpperCase()).join("");
-}
-
-export async function fetchManagerUserPerformance(options: {
-  pipeline?: "sales" | "delegate_sales" | "delegate" | "production";
-  period?: AdminUserPerformancePeriod;
-  date?: string;
-  limit?: number;
-} = {}) {
-  const params = new URLSearchParams();
-  if (options.period) params.set("period", options.period);
-  if (options.date) params.set("date", options.date);
-  if (options.limit) params.set("limit", String(options.limit));
-  if (options.pipeline) params.set("pipeline", options.pipeline);
-  const suffix = params.toString() ? `?${params.toString()}` : "";
-  const data = await authRequest<ManagerPerformanceResponse>(`/api/manager/performance${suffix}`);
-  const pipeline = managerPerformancePipeline(data.managerScope?.persona);
-  const metric = managerPerformanceMetric(pipeline);
-  const runners = [...(data.perUserPerformance || [])]
-    .map((item) => ({
-      id: item.userId,
-      userId: item.userId,
-      username: item.username,
-      fullName: item.fullName,
-      name: item.fullName || item.username,
-      role: data.teamUsers.find((user) => user.id === item.userId)?.role || "",
-      kpiCount: Number(item.totals?.kpiCount || 0),
-      total: Number(item.totals?.kpiCount || 0),
-      revenueUsd: Number(item.totals?.revenueUsd || 0),
-      rank: 0,
-    }))
-    .sort((a, b) => Number(b.kpiCount || 0) - Number(a.kpiCount || 0))
-    .map((item, index) => ({ ...item, rank: index + 1 }));
-  const total = Number(data.summary?.kpiTotal || 0);
-  const activeUsers = Number(data.summary?.totalUsers || data.teamUsers?.length || 0);
-  const contributors = Number(data.summary?.activeUsers || 0);
-  const topUser = runners[0] || null;
-  const cluster: AdminUserPerformanceCluster = {
-    pipeline,
-    label: metric.label,
-    role: data.teamUsers[0]?.role || "",
-    metricKey: metric.metricKey,
-    metricLabel: metric.metricLabel,
-    accent: metric.accent,
-    ownerUserId: data.managerScope?.managerUserId,
-    total,
-    activeUsers,
-    contributors,
-    averagePerUser: activeUsers ? Number((total / activeUsers).toFixed(2)) : 0,
-    revenueUsd: Number(data.summary?.revenueUsd || 0),
-    topUser,
-    runners,
-  };
-  const activities: ManagerUserPerformanceActivity[] = (data.activities || []).map((activity) => {
-    const snapshot = activity.leadSnapshot || { employeeName: "" };
-    const displayName =
-      snapshot.employeeName?.trim() ||
-      snapshot.email?.trim() ||
-      snapshot.phone?.trim() ||
-      snapshot.linkedinUrl?.trim() ||
-      activity.leadIdentityKey ||
-      "Lead details unavailable";
-    const userDisplayName = activity.userDisplayName || activity.username || "Unknown user";
-    return {
-      id: activity.id,
-      pipeline,
-      workflowStatus: activity.workflowStatus,
-      workflowStatusLabel: activity.workflowStatusLabel,
-      comment: activity.comment,
-      commentUpdatedAt: activity.commentUpdatedAt,
-      commentUpdatedByUserId: activity.commentUpdatedByUserId,
-      commentUpdatedByUsername: activity.commentUpdatedByUsername,
-      commentUpdatedByUserDisplayName: activity.commentUpdatedByUserDisplayName,
-      commentHistoryCount: activity.commentHistoryCount,
-      taskOwnerUserId: activity.taskOwnerUserId,
-      taskOwnerUsername: activity.taskOwnerUsername,
-      taskOwnerDisplayName: activity.taskOwnerDisplayName,
-      taskOwnerIsActive: activity.taskOwnerIsActive,
-      isTakeoverExecution: activity.isTakeoverExecution,
-      dealAmountUsd: activity.dealAmountUsd,
-      updatedAt: activity.createdAt,
-      user: {
-        id: activity.userId,
-        name: userDisplayName,
-        initials: managerInitials(userDisplayName),
-      },
-      event: {
-        canonicalEventKey: activity.canonicalEventKey,
-        canonicalEventName: activity.canonicalEventName,
-      },
-      lead: {
-        id: activity.leadId,
-        name: displayName,
-        designation: snapshot.title || "",
-        company: snapshot.company || "",
-        email: snapshot.email || "",
-        phone: snapshot.phone || "",
-        linkedinUrl: snapshot.linkedinUrl || "",
-      },
-    };
-  });
-  return {
-    period: data.period?.key || options.period || "daily",
-    date: options.date || data.period?.start?.slice(0, 10) || "",
-    periodStart: data.period?.start,
-    periodEnd: data.period?.end,
-    generatedAt: new Date().toISOString(),
-    summary: {
-      totalKpis: total,
-      activeUsers,
-      contributors,
-      averagePerUser: cluster.averagePerUser,
-      topPipeline: cluster,
-      topUser,
-      revenueUsd: Number(data.summary?.revenueUsd || 0),
-    },
-    clusters: [cluster],
-    activities,
-    activityTotal: Number(data.pagination?.activityTotal || data.summary?.activityCount || activities.length),
-  } satisfies AdminUserPerformanceResponse;
-}
-
-export async function fetchManagerPerformance(options: {
-  period?: ManagerPerformancePeriod;
-  date?: string;
-  pipeline?: "sales" | "delegate_sales" | "delegate" | "production";
-  userId?: string;
-  search?: string;
-  workflowStatus?: string;
-  eventKey?: string;
-  limit?: number;
-  offset?: number;
-} = {}) {
-  const params = new URLSearchParams();
-  if (options.period) params.set("period", options.period);
-  if (options.date) params.set("date", options.date);
-  if (options.pipeline) params.set("pipeline", options.pipeline);
-  if (options.userId) params.set("userId", options.userId);
-  if (options.search) params.set("search", options.search);
-  if (options.workflowStatus) params.set("workflowStatus", options.workflowStatus);
-  if (options.eventKey) params.set("eventKey", options.eventKey);
-  if (typeof options.limit === "number") params.set("limit", String(options.limit));
-  if (typeof options.offset === "number") params.set("offset", String(options.offset));
-  const suffix = params.toString() ? `?${params.toString()}` : "";
-  return authRequest<ManagerPerformanceResponse>(`/api/manager/performance${suffix}`);
 }
 
 export async function listSystemOperationLogServices(source: "docker" | "file" = "docker") {

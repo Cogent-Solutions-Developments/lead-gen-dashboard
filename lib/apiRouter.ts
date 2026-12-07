@@ -3,10 +3,7 @@ import * as delegateSales from "@/lib/apidelegatesales";
 import * as delegates from "@/lib/apidele";
 import * as production from "@/lib/apiproduction";
 import { apiClient } from "@/lib/apiClient";
-import { getPersona, getStoredPersona, type Persona } from "@/lib/persona";
-import { getStoredAuthSession, personaForRole } from "@/lib/auth";
-
-type DepartmentPersona = Extract<Persona, "sales" | "delegate-sales" | "delegates" | "production">;
+import { getPersona, type Persona } from "@/lib/persona";
 
 export type {
   CampaignImportSummary,
@@ -31,11 +28,6 @@ export type {
   DeleteBlocker,
   DeleteCampaignResponse,
   DashboardStats,
-  DashboardPeriod,
-  DashboardKpiLeaderboard,
-  DashboardKpiRunner,
-  DashboardPersonalStatsItem,
-  DashboardPersonalSummary,
   DeleteCampaignResult,
   EventLeadCreateRequest,
   EventLeadCreateResponse,
@@ -135,7 +127,7 @@ export type {
 
 const pickModule = (persona?: Persona) => {
   const selected = typeof window !== "undefined" && window.location.pathname.startsWith("/playground")
-    ? "sales" : persona ?? getStoredPersona() ?? personaForRole(getStoredAuthSession()?.user.role) ?? getPersona();
+    ? "sales" : persona ?? getPersona();
   if (selected === "delegate-sales") return delegateSales;
   if (selected === "delegates") return delegates;
   if (selected === "production") return production;
@@ -143,7 +135,7 @@ const pickModule = (persona?: Persona) => {
 };
 
 const getMyLeadsPrefix = (persona?: Persona) => {
-  const selected = persona ?? getStoredPersona() ?? personaForRole(getStoredAuthSession()?.user.role) ?? getPersona();
+  const selected = persona ?? getPersona();
   if (selected === "delegate-sales") return "/api/delegate-sales/my-leads";
   if (selected === "delegates") return "/api/delegates/my-leads";
   if (selected === "production") return "/api/productions/my-leads";
@@ -182,12 +174,6 @@ function triggerBlobDownload(blob: Blob, fileName: string) {
 
 export const getDashboardStats: typeof sales.getDashboardStats = (...args) =>
   pickModule().getDashboardStats(...args);
-
-export const getDashboardPersonalSummary: typeof sales.getDashboardPersonalSummary = (...args) =>
-  pickModule().getDashboardPersonalSummary(...args);
-
-export const getDashboardKpiLeaderboard: typeof sales.getDashboardKpiLeaderboard = (...args) =>
-  pickModule().getDashboardKpiLeaderboard(...args);
 
 export const getDashboardDistribution: typeof sales.getDashboardDistribution = (...args) =>
   pickModule().getDashboardDistribution(...args);
@@ -315,14 +301,14 @@ export const listEventLeads: typeof sales.listEventLeads = (...args) =>
   pickModule().listEventLeads(...args);
 
 export function listEventsForPersona(
-  persona: DepartmentPersona,
+  persona: Persona,
   params?: { leadGroup?: import("@/lib/leads/leadTypes").LeadGroup }
 ): ReturnType<typeof sales.listEvents> {
   return pickModule(persona).listEvents(params);
 }
 
 export function listEventLeadsForPersona(
-  persona: DepartmentPersona,
+  persona: Persona,
   canonicalEventKey: string,
   params?: sales.EventLeadListParams
 ): ReturnType<typeof sales.listEventLeads> {
@@ -330,14 +316,14 @@ export function listEventLeadsForPersona(
 }
 
 export function createCampaignFromUploadForPersona(
-  persona: DepartmentPersona,
+  persona: Persona,
   payload: sales.UploadCampaignRequest
 ): ReturnType<typeof sales.createCampaignFromUpload> {
   return createCampaignFromUpload(payload, persona);
 }
 
 export function validateLeadTemplateUploadForPersona(
-  persona: DepartmentPersona,
+  persona: Persona,
   file: File | Blob,
   eventRegistryId: string | undefined,
   leadType: sales.UploadCampaignRequest["leadType"]
@@ -346,7 +332,7 @@ export function validateLeadTemplateUploadForPersona(
 }
 
 export function downloadLeadTemplateFileForPersona(
-  persona: DepartmentPersona,
+  persona: Persona,
   fileName?: string
 ): ReturnType<typeof sales.downloadLeadTemplateFile> {
   return pickModule(persona).downloadLeadTemplateFile(fileName);
@@ -552,20 +538,20 @@ export const getLeadOwnerHistory: typeof sales.getLeadOwnerHistory = (...args) =
   pickModule().getLeadOwnerHistory(...args);
 
 export function listWorkflowStatusesForPersona(
-  persona: DepartmentPersona
+  persona: Persona
 ): ReturnType<typeof sales.listWorkflowStatuses> {
   return pickModule(persona).listWorkflowStatuses();
 }
 
 export function createWorkflowStatusForPersona(
-  persona: DepartmentPersona,
+  persona: Persona,
   label: string
 ): ReturnType<typeof sales.createWorkflowStatus> {
   return pickModule(persona).createWorkflowStatus(label);
 }
 
 export function addEventLeadForPersona(
-  persona: DepartmentPersona,
+  persona: Persona,
   canonicalEventKey: string,
   payload: sales.EventLeadCreateRequest
 ): ReturnType<typeof sales.addEventLead> {
@@ -573,7 +559,7 @@ export function addEventLeadForPersona(
 }
 
 export function generateLeadContentForPersona(
-  persona: DepartmentPersona,
+  persona: Persona,
   id: string,
   payload: sales.LeadContentGenerationRequest
 ): ReturnType<typeof sales.generateLeadContent> {
@@ -581,7 +567,7 @@ export function generateLeadContentForPersona(
 }
 
 export function updateLeadWorkflowStatusForPersona(
-  persona: DepartmentPersona,
+  persona: Persona,
   id: string,
   workflowStatus: sales.WorkflowStatus,
   comment?: string,
@@ -591,14 +577,14 @@ export function updateLeadWorkflowStatusForPersona(
 }
 
 export function getLeadWorkflowStatusHistoryForPersona(
-  persona: DepartmentPersona,
+  persona: Persona,
   id: string
 ): ReturnType<typeof sales.getLeadWorkflowStatusHistory> {
   return pickModule(persona).getLeadWorkflowStatusHistory(id);
 }
 
 export function getLeadOwnerHistoryForPersona(
-  persona: DepartmentPersona,
+  persona: Persona,
   id: string
 ): ReturnType<typeof sales.getLeadOwnerHistory> {
   return pickModule(persona).getLeadOwnerHistory(id);
@@ -708,7 +694,7 @@ export async function saveCampaignHeyReachCampaignId(
   heyreachCampaignId: string,
   persona?: Persona
 ) {
-  const selected = persona ?? getStoredPersona() ?? personaForRole(getStoredAuthSession()?.user.role) ?? getPersona();
+  const selected = persona ?? getPersona();
   const prefix = selected === "delegates" ? "/api/delegates" : selected === "production" ? "/api/productions" : "/api";
   const { data } = await getApiKeyClient(selected).post(
     `${prefix}/campaigns/${encodeURIComponent(campaignId)}/info`,
@@ -722,7 +708,7 @@ export async function saveCampaignLinkedInSetup(
   payload: { heyreachCampaignId: string; linkedinTemplateBody: string },
   persona?: Persona
 ) {
-  const selected = persona ?? getStoredPersona() ?? personaForRole(getStoredAuthSession()?.user.role) ?? getPersona();
+  const selected = persona ?? getPersona();
   const prefix = selected === "delegates" ? "/api/delegates" : selected === "production" ? "/api/productions" : "/api";
   const { data } = await getApiKeyClient(selected).post(
     `${prefix}/campaigns/${encodeURIComponent(campaignId)}/info`,
@@ -732,7 +718,7 @@ export async function saveCampaignLinkedInSetup(
 }
 
 export async function sendCampaignLeadLinkedin(leadId: string, persona?: Persona) {
-  const selected = persona ?? getStoredPersona() ?? personaForRole(getStoredAuthSession()?.user.role) ?? getPersona();
+  const selected = persona ?? getPersona();
   const prefix = selected === "delegates" ? "/api/delegates" : selected === "production" ? "/api/productions" : "/api";
   return getApiKeyClient(selected).post(`${prefix}/leads/${encodeURIComponent(leadId)}/send-linkedin`);
 }

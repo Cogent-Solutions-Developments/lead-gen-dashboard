@@ -21,7 +21,6 @@ import {
   ShieldCheck,
   Tags,
   UserRound,
-  UsersRound,
   Factory,
   Handshake,
   BarChart3,
@@ -30,9 +29,9 @@ import { SidebarNavItem } from "@/components/layout/SidebarNavItem";
 import { MobileNavigation } from "@/components/layout/MobileNavigation";
 import { SupernizoMark } from "@/components/brand/SupernizoMark";
 import { SupernizoWordmark } from "@/components/brand/SupernizoWordmark";
-import { revokeAutocallSession, clearAuthSession, isCeoRole, isManagerRole } from "@/lib/auth";
-import { clearPersona } from "@/lib/persona";
+import { revokeAutocallSession, clearAuthSession } from "@/lib/auth";
 import { useAuth } from "@/hooks/useAuth";
+import { clearPersona } from "@/lib/persona";
 import { toast } from "sonner";
 
 const adminTabs = [
@@ -48,12 +47,6 @@ const adminTabs = [
     href: "/admin/users",
     icon: ShieldCheck,
     match: (pathname: string) => pathname === "/admin/users",
-  },
-  {
-    name: "User Performance",
-    href: "/admin/user-performance",
-    icon: UsersRound,
-    match: (pathname: string) => pathname === "/admin/user-performance",
   },
   {
     name: "Event Registry",
@@ -126,18 +119,10 @@ export function AdminPanelShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { user } = useAuth();
-  const isManager = isManagerRole(user?.role);
-  const isCeo = isCeoRole(user?.role);
   const [sidebarHovered, setSidebarHovered] = useState(false);
   const sidebarExpanded = sidebarHovered;
 
-  if (isCeo) {
-    return <>{children}</>;
-  }
-
-  const visibleTabs = isManager
-    ? adminTabs.filter((item) => item.href === "/admin/user-performance")
-    : pathname.startsWith("/playground") ? playgroundTabs
+  const visibleTabs = pathname.startsWith("/playground") ? playgroundTabs
     : pathname.startsWith("/admin/lead-intelligence") ? intelligenceTabs : adminTabs;
 
   const handleSignOut = async () => {
@@ -250,7 +235,7 @@ export function AdminPanelShell({ children }: { children: React.ReactNode }) {
       </motion.aside>
 
       <MobileNavigation
-        title={isManager ? "Manager Panel" : pathname.startsWith("/playground") ? "Playground" : pathname.startsWith("/admin/lead-intelligence") ? "Status Outreach" : "Admin Panel"}
+        title={pathname.startsWith("/playground") ? "Playground" : pathname.startsWith("/admin/lead-intelligence") ? "Status Outreach" : "Admin Panel"}
         items={visibleTabs.map((item) => ({ ...item, isActive: item.match(pathname) }))}
         accountHref="/choose-persona"
         accountLabel={user?.username || "Workspaces"}

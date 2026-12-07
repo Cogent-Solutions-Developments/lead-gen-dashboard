@@ -54,7 +54,6 @@ import type { Persona } from "@/lib/persona";
 import { ReuseCampaignDialog } from "@/components/campaigns/ReuseCampaignDialog";
 import { CampaignEventFilters, type CampaignEventFilterValues } from "@/components/campaigns/CampaignEventFilters";
 import { CampaignActionDialog } from "@/components/campaigns/CampaignActionDialog";
-import { NormalUserEventsPage } from "@/components/events/NormalUserEventsPage";
 import {
   buildCampaignDetailHref,
   CAMPAIGN_PAGE_QUERY_PARAM,
@@ -1911,6 +1910,5 @@ function CampaignListPage({ isRoundtable }: { isRoundtable: boolean }) {
 
 export default function CampaignsPage() {
   const isRoundtable = usePathname() === ROUNDTABLE_PATH;
-  const { isSuperAdmin } = useAuth();
-  return isSuperAdmin || isRoundtable ? <CampaignListPage isRoundtable={isRoundtable} /> : <NormalUserEventsPage />;
+  return <CampaignListPage isRoundtable={isRoundtable} />;
 }

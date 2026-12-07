@@ -19,7 +19,7 @@ import { persistCampaignUploadSummary } from "@/lib/campaignUploadSummary";
 import { playgroundHref } from "@/lib/playgroundScope";
 import { usePersona } from "@/hooks/usePersona";
 import { useAuth } from "@/hooks/useAuth";
-import { getCachedAuthUserDisplayName, listActiveEventRegistry, listAdminEvents, type AdminEventItem } from "@/lib/auth";
+import { getCachedAuthUserDisplayName, listAdminEvents, type AdminEventItem } from "@/lib/auth";
 import { LEAD_TYPE_OPTIONS, type LeadType } from "@/lib/leads/leadTypes";
 
 const leadSheetAccept = ".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -82,7 +82,7 @@ export default function CampaignUploadForm({ playground = false, onUploaded, onB
   const { persona: storedPersona } = usePersona();
   const persona = playground ? "sales" : storedPersona;
   const router = useRouter();
-  const { isSuperAdmin, user } = useAuth();
+  const { user } = useAuth();
   const leadSheetInputRef = useRef<HTMLInputElement | null>(null);
 
   const [events, setEvents] = useState<AdminEventItem[]>([]);
@@ -95,17 +95,12 @@ export default function CampaignUploadForm({ playground = false, onUploaded, onB
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    if (!user || isSuperAdmin) return;
-    router.replace("/my-leads?upload=1");
-  }, [isSuperAdmin, router, user]);
-
-  useEffect(() => {
     if (!user) return;
     let active = true;
     const loadEvents = async () => {
       setEventsLoading(true);
       try {
-        const rows = isSuperAdmin ? await listAdminEvents(true) : await listActiveEventRegistry();
+        const rows = await listAdminEvents(true);
         if (!active) return;
         setEvents(rows);
       } catch (error: unknown) {
@@ -124,7 +119,7 @@ export default function CampaignUploadForm({ playground = false, onUploaded, onB
     return () => {
       active = false;
     };
-  }, [isSuperAdmin, user]);
+  }, [user]);
 
   const selectedEvent = useMemo(
     () => events.find((item) => item.id === selectedEventId) ?? null,
@@ -132,7 +127,7 @@ export default function CampaignUploadForm({ playground = false, onUploaded, onB
   );
   const displayName = getDisplayName(user);
   const firstName = displayName.split(/\s+/)[0] || "there";
-  const pageTitle = playground ? "Upload Playground Campaign" : isSuperAdmin ? "Campaign Upload" : "Upload Leads";
+  const pageTitle = playground ? "Upload Playground Campaign" : "Campaign Upload";
 
   const validateLeadSheet = (file: File | null) => {
     if (!file) return "A CSV or XLSX lead sheet is required.";
@@ -218,13 +213,7 @@ export default function CampaignUploadForm({ playground = false, onUploaded, onB
       });
 
       if (playground) { onUploaded?.(response.id); return; }
-      if (!isSuperAdmin && response.canonicalEventKey) {
-        router.push(`/leads?event=${encodeURIComponent(response.canonicalEventKey)}`);
-      } else if (!isSuperAdmin) {
-        router.push("/campaigns");
-      } else {
-        router.push(`/campaigns/${response.id}`);
-      }
+      router.push(`/campaigns/${response.id}`);
     } catch (error: unknown) {
       toast.error("Failed to upload campaign", {
         description: getApiErrorMessage(error),
@@ -243,7 +232,7 @@ export default function CampaignUploadForm({ playground = false, onUploaded, onB
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <Link
-              href={playground ? playgroundHref("/campaigns") : "/dashboard"}
+              href={playground ? playgroundHref("/campaigns") : "/admin"}
               className="inline-flex items-center text-xs font-medium text-zinc-400 transition-colors hover:text-zinc-950"
             >
               <ArrowLeft className="mr-2 h-3 w-3" />

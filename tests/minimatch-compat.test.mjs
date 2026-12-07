@@ -41,5 +41,5 @@ test("React lint rules honor configured glob exceptions", { timeout: 30_000 }, a
 test("lint ignores generated files while checking application components", async () => {
   const eslint = new ESLint();
   assert.equal(await eslint.isPathIgnored(".next/types/routes.ts"), true);
-  assert.equal(await eslint.isPathIgnored("components/leads/MyLeadsWorkspace.tsx"), false);
+  assert.equal(await eslint.isPathIgnored("components/leads/LeadOriginTag.tsx"), false);
 });

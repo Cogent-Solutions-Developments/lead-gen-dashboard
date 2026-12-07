@@ -6,9 +6,10 @@ import { motion } from "framer-motion";
 import {
   AlertTriangle,
   ArrowLeft,
-  CalendarDays,
   ChevronLeft,
   ChevronRight,
+  CircleCheck,
+  CirclePause,
   Globe2,
   ImagePlus,
   Info,
@@ -16,7 +17,6 @@ import {
   PencilLine,
   Plus,
   RefreshCw,
-  ShieldCheck,
   Tags,
   Trash2,
   UsersRound,
@@ -145,6 +145,11 @@ type EventTypeValue = "conference" | "boardroom";
 type EventRegistryTab = "registered" | "create";
 type EventPageSize = 10 | 25 | 50;
 
+const EVENT_STATUS_GROUPS = [
+  { value: "active", label: "Active", icon: CircleCheck, tone: "text-emerald-700" },
+  { value: "inactive", label: "Inactive", icon: CirclePause, tone: "text-amber-700" },
+] as const;
+
 function sortEvents(rows: AdminEventItem[]) {
   return [...rows].sort((a, b) => a.eventName.localeCompare(b.eventName));
 }
@@ -171,7 +176,7 @@ function AdminEventDialog({
 }: {
   open: boolean;
   title: string;
-  description: string;
+  description: ReactNode;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -188,23 +193,27 @@ function AdminEventDialog({
 
       <div className="admin-modal-panel relative z-[1] flex max-h-[min(90dvh,calc(100dvh-2rem))] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-zinc-300/85 bg-white/96">
         <div className="relative space-y-5 overflow-y-auto p-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-zinc-500">
-                Event Registry
-              </p>
-              <h2 className="mt-2 text-xl font-semibold tracking-tight text-zinc-900">{title}</h2>
-              <p className="mt-2 text-sm leading-relaxed text-zinc-600">{description}</p>
-            </div>
+          <div>
+            <div className="flex items-start justify-between gap-4">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-zinc-500">
+                  Event Registry
+                </p>
+                <h2 className="mt-2 text-xl font-semibold tracking-tight text-zinc-900">{title}</h2>
+              </div>
 
-            <Button
-              type="button"
-              variant="ghost"
-              className="h-9 w-9 shrink-0 rounded-full p-0 text-zinc-500 hover:bg-blue-50 hover:text-blue-700"
-              onClick={onClose}
-            >
-              <X className="h-4 w-4" />
-            </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                className="h-9 w-9 shrink-0 rounded-full p-0 text-zinc-500 hover:bg-blue-50 hover:text-blue-700"
+                onClick={onClose}
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+            {description && (
+              <div className="mt-3 text-sm leading-relaxed text-zinc-600">{description}</div>
+            )}
           </div>
 
           {children}
@@ -234,8 +243,8 @@ function StateChangeConfirmDialog({
   const nextLabel = nextStatus === "active" ? "Active" : "Inactive";
   const detail =
     nextStatus === "active"
-      ? "This event will become active and available in the active registry state."
-      : "This event will move to inactive mode until an admin activates it again or uses it in the first related campaign flow.";
+      ? "The event will move to Active and appear in campaign selectors."
+      : "The event will move to Inactive and disappear from campaign selectors.";
 
   return (
     <div className="fixed inset-0 z-[90] flex items-center justify-center p-4">
@@ -382,8 +391,11 @@ function DeleteEventConfirmDialog({
 
 export default function AdminEventsPage() {
   const logoInputRef = useRef<HTMLInputElement | null>(null);
+  const eventListRef = useRef<HTMLDivElement | null>(null);
+  const selectedStatusRef = useRef<HTMLButtonElement | null>(null);
   const [events, setEvents] = useState<AdminEventItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [eventName, setEventName] = useState("");
   const [location, setLocation] = useState("");
@@ -392,8 +404,9 @@ export default function AdminEventsPage() {
   const [date, setDate] = useState("");
   const [editingEvent, setEditingEvent] = useState<AdminEventItem | null>(null);
   const [activeTab, setActiveTab] = useState<EventRegistryTab>("registered");
+  const [statusGroup, setStatusGroup] = useState<EventStatusValue>("active");
   const [pageSize, setPageSize] = useState<EventPageSize>(10);
-  const [currentPage, setCurrentPage] = useState(1);
+  const [requestedPage, setRequestedPage] = useState(1);
   const [editEventName, setEditEventName] = useState("");
   const [editLocation, setEditLocation] = useState("");
   const [editEventType, setEditEventType] = useState<EventTypeValue>("conference");
@@ -420,6 +433,7 @@ export default function AdminEventsPage() {
 
   const loadEvents = async () => {
     setLoading(true);
+    setLoadFailed(false);
     try {
       const eventRows = await listAdminEvents(true);
       setEvents(sortEvents(eventRows));
@@ -428,6 +442,7 @@ export default function AdminEventsPage() {
         description: getErrorMessage(error),
       });
       setEvents([]);
+      setLoadFailed(true);
     } finally {
       setLoading(false);
     }
@@ -437,17 +452,19 @@ export default function AdminEventsPage() {
     void loadEvents();
   }, []);
 
-  const stats = useMemo(() => {
-    const active = events.filter((item) => item.isActive).length;
-    const inactive = events.length - active;
-    return { total: events.length, active, inactive };
+  const eventsByStatus = useMemo(() => {
+    const groups: Record<EventStatusValue, AdminEventItem[]> = { active: [], inactive: [] };
+    for (const event of events) {
+      groups[eventStatusValue(event.isActive)].push(event);
+    }
+    return groups;
   }, [events]);
 
-  const pageCount = useMemo(() => Math.max(1, Math.ceil(events.length / pageSize)), [events.length, pageSize]);
-  const paginatedEvents = useMemo(() => {
-    const pageStart = (currentPage - 1) * pageSize;
-    return events.slice(pageStart, pageStart + pageSize);
-  }, [currentPage, events, pageSize]);
+  const groupEvents = eventsByStatus[statusGroup];
+  const pageCount = Math.max(1, Math.ceil(groupEvents.length / pageSize));
+  const currentPage = Math.min(requestedPage, pageCount);
+  const startIndex = (currentPage - 1) * pageSize;
+  const paginatedEvents = groupEvents.slice(startIndex, startIndex + pageSize);
   const visiblePageNumbers = useMemo(() => {
     const visibleCount = Math.min(pageCount, 5);
     const start = Math.min(Math.max(currentPage - 2, 1), Math.max(pageCount - visibleCount + 1, 1));
@@ -455,8 +472,19 @@ export default function AdminEventsPage() {
   }, [currentPage, pageCount]);
 
   useEffect(() => {
-    setCurrentPage((page) => Math.min(Math.max(page, 1), pageCount));
-  }, [pageCount]);
+    if (!loading) setRequestedPage((page) => Math.min(page, pageCount));
+  }, [loading, pageCount]);
+
+  const goToPage = (page: number) => {
+    setRequestedPage(page);
+    if (eventListRef.current) eventListRef.current.scrollTop = 0;
+  };
+
+  const selectStatusGroup = (status: EventStatusValue) => {
+    if (status === statusGroup) return;
+    setStatusGroup(status);
+    goToPage(1);
+  };
 
   const resetForm = () => {
     setEventName("");
@@ -555,6 +583,7 @@ export default function AdminEventsPage() {
                 : `${updated.eventName} details were saved.`,
       });
       closeEditDialog(true);
+      if (hasStatusChange) selectedStatusRef.current?.focus({ preventScroll: true });
     } catch (error: unknown) {
       toast.error("Failed to update event", {
         description: getErrorMessage(error),
@@ -596,6 +625,7 @@ export default function AdminEventsPage() {
         description: `${updated.eventName} is now ${updated.isActive ? "active" : "inactive"}.`,
       });
       setTableStatusTarget(null);
+      selectedStatusRef.current?.focus({ preventScroll: true });
     } catch (error: unknown) {
       toast.error("Failed to update event status", {
         description: getErrorMessage(error),
@@ -654,6 +684,12 @@ export default function AdminEventsPage() {
         isActive: false,
       });
       setEvents((prev) => sortEvents([...prev, created]));
+      const createdStatus = eventStatusValue(created.isActive);
+      const precedingEvents = eventsByStatus[createdStatus].filter(
+        (event) => event.eventName.localeCompare(created.eventName) <= 0,
+      ).length;
+      setStatusGroup(createdStatus);
+      goToPage(Math.floor(precedingEvents / pageSize) + 1);
       toast.success("Event created", {
         description: `${created.eventName} is saved and waiting for its first campaign.`,
       });
@@ -785,26 +821,6 @@ export default function AdminEventsPage() {
             </Button>
           </div>
         </div>
-
-        <div className="mt-4 grid gap-3 sm:grid-cols-3">
-          {[
-            { label: "Total Events", value: stats.total, icon: Tags },
-            { label: "Active Events", value: stats.active, icon: ShieldCheck },
-            { label: "Inactive Events", value: stats.inactive, icon: CalendarDays },
-          ].map((item) => (
-            <div key={item.label} className="rounded-lg border border-zinc-200 bg-white/80 p-3">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">{item.label}</p>
-                  <p className="mt-1 text-2xl font-semibold tracking-tight text-zinc-900">{item.value}</p>
-                </div>
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50 text-zinc-700">
-                  <item.icon className="h-4 w-4" />
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
       </motion.div>
 
       <div className="mt-4 grid grid-cols-2 rounded-lg border border-zinc-200 bg-white p-1 shadow-sm">
@@ -831,33 +847,70 @@ export default function AdminEventsPage() {
       {activeTab === "registered" ? (
         <div className="mt-4 min-w-0">
           <Card className="admin-card overflow-hidden">
-            <div className="flex flex-col gap-2 border-b border-zinc-100 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-3 border-b border-zinc-100 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h2 className="text-base font-semibold text-zinc-900">Registered Events</h2>
-                <p className="text-sm text-zinc-500">Active events are available to campaign create and upload selectors.</p>
+                <h2 id="registered-events-heading" className="text-base font-semibold text-zinc-900">Registered Events</h2>
+                <p className="text-sm text-zinc-500">Active events appear in campaign creation and upload.</p>
+              </div>
+              <div
+                role="group"
+                aria-label="Event status filter"
+                className="grid w-full grid-cols-2 gap-1 rounded-xl border border-zinc-200 bg-zinc-50 p-1 sm:w-auto"
+              >
+                {EVENT_STATUS_GROUPS.map(({ value, label, icon: Icon, tone }) => (
+                  <button
+                    key={value}
+                    ref={statusGroup === value ? selectedStatusRef : undefined}
+                    type="button"
+                    aria-pressed={statusGroup === value}
+                    aria-controls="registered-events-list"
+                    onClick={() => selectStatusGroup(value)}
+                    className="flex min-h-11 items-center justify-center gap-2 rounded-lg border border-transparent px-2.5 text-sm font-semibold text-zinc-600 transition-colors hover:bg-white hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 aria-pressed:border-blue-200 aria-pressed:bg-white aria-pressed:text-blue-900 aria-pressed:shadow-sm sm:px-3.5"
+                  >
+                    <Icon aria-hidden="true" className={`size-4 shrink-0 ${tone}`} />
+                    {label}
+                    <span className="min-w-6 rounded-full bg-zinc-100 px-1.5 py-0.5 text-center text-xs tabular-nums text-zinc-700">
+                      {loading || loadFailed ? "—" : eventsByStatus[value].length}
+                    </span>
+                  </button>
+                ))}
               </div>
             </div>
 
-            <div className="min-w-0">
-              <div className="hidden border-b border-zinc-100 bg-zinc-50/70 px-5 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-zinc-400 lg:grid lg:grid-cols-[minmax(0,2.2fr)_minmax(8rem,1fr)_7rem_9.5rem_minmax(8rem,1fr)_12rem] lg:gap-5">
-                <div>Event</div>
-                <div>Location</div>
-                <div>Date</div>
-                <div>Status</div>
-                <div>Key</div>
-                <div className="text-right">Actions</div>
-              </div>
+            <div
+              id="registered-events-list"
+              role="region"
+              aria-labelledby="registered-events-heading"
+              aria-busy={loading}
+              className="min-w-0"
+            >
+              {!loading && groupEvents.length > 0 && (
+                <div className="hidden border-b border-zinc-100 bg-zinc-50/70 px-5 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-zinc-400 lg:grid lg:grid-cols-[minmax(0,2.2fr)_minmax(8rem,1fr)_7rem_9.5rem_12rem] lg:gap-5">
+                  <div>Event</div>
+                  <div>Location</div>
+                  <div>Date</div>
+                  <div>Status</div>
+                  <div className="text-right">Actions</div>
+                </div>
+              )}
 
-              <div className="admin-list-panel max-h-[min(34rem,calc(100dvh-22rem))] overflow-y-auto divide-y divide-zinc-100 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <div ref={eventListRef} className="admin-list-panel max-h-[min(34rem,max(14rem,calc(100dvh-18rem)))] overflow-y-auto divide-y divide-zinc-100">
                 {loading ? (
-                  <div className="px-5 py-10 text-center text-sm text-zinc-500">Loading events...</div>
-                ) : events.length === 0 ? (
-                  <div className="px-5 py-10 text-center text-sm text-zinc-500">No events found.</div>
+                  <div role="status" className="px-5 py-10 text-center text-sm text-zinc-500">Loading events…</div>
+                ) : loadFailed ? (
+                  <div className="px-5 py-10 text-center text-sm text-zinc-700">
+                    <p>Couldn’t load registered events.</p>
+                    <Button variant="outline" className="mt-3" onClick={() => void loadEvents()}>Try again</Button>
+                  </div>
+                ) : groupEvents.length === 0 ? (
+                  <div role="status" className="px-5 py-10 text-center text-sm text-zinc-500">
+                    No {statusGroup} events.
+                  </div>
                 ) : (
                   paginatedEvents.map((item) => (
                     <div
                       key={item.id}
-                      className="grid min-w-0 gap-3 px-5 py-3 transition-colors hover:bg-zinc-50/80 lg:grid-cols-[minmax(0,2.2fr)_minmax(8rem,1fr)_7rem_9.5rem_minmax(8rem,1fr)_12rem] lg:items-center lg:gap-5"
+                      className="grid min-w-0 gap-3 px-5 py-3 transition-colors hover:bg-zinc-50/80 lg:grid-cols-[minmax(0,2.2fr)_minmax(8rem,1fr)_7rem_9.5rem_12rem] lg:items-center lg:gap-5"
                     >
                       <div className="min-w-0">
                         <div className="flex min-w-0 items-center gap-3">
@@ -915,6 +968,7 @@ export default function AdminEventsPage() {
                           disabled={isBusy}
                         >
                           <SelectTrigger
+                            aria-label={`Status for ${item.eventName}`}
                             className={`h-9 w-full border text-xs font-semibold capitalize shadow-none sm:w-44 lg:w-[8.75rem] ${
                               item.isActive
                                 ? "border-emerald-200 bg-emerald-50 text-emerald-700"
@@ -928,15 +982,6 @@ export default function AdminEventsPage() {
                             <SelectItem value="inactive">Inactive</SelectItem>
                           </SelectContent>
                         </Select>
-                      </div>
-
-                      <div className="min-w-0">
-                        <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-zinc-400 lg:hidden">
-                          Key
-                        </span>
-                        <span className="block max-w-full truncate rounded-full border border-zinc-300 bg-zinc-50 px-2.5 py-1 text-[11px] font-medium text-zinc-600" title={item.eventKey}>
-                          {item.eventKey}
-                        </span>
                       </div>
 
                       <div className="flex flex-nowrap justify-start gap-2 lg:justify-end">
@@ -965,18 +1010,19 @@ export default function AdminEventsPage() {
                   ))
                 )}
               </div>
-              {events.length > 0 ? (
+              {!loading && groupEvents.length > 0 ? (
                 <div className="flex flex-wrap items-center justify-end gap-2 border-t border-zinc-100 px-5 py-3 text-sm text-zinc-500">
                   <div className="flex h-11 items-center gap-2 rounded-lg border border-zinc-200 bg-white px-2 shadow-sm">
                     <span className="whitespace-nowrap text-xs font-medium text-zinc-600">Rows per page</span>
                     <Select
                       value={String(pageSize)}
+                      disabled={saving}
                       onValueChange={(value) => {
                         setPageSize(Number(value) as EventPageSize);
-                        setCurrentPage(1);
+                        goToPage(1);
                       }}
                     >
-                      <SelectTrigger className="h-8 w-[4.75rem] rounded-md border-zinc-200 bg-white text-sm font-semibold text-zinc-800 shadow-none">
+                      <SelectTrigger aria-label="Rows per page" className="h-8 w-[4.75rem] rounded-md border-zinc-200 bg-white text-sm font-semibold text-zinc-800 shadow-none">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent className="border-zinc-300 bg-white">
@@ -994,7 +1040,7 @@ export default function AdminEventsPage() {
                       type="button"
                       variant="outline"
                       disabled={currentPage <= 1}
-                      onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
+                      onClick={() => goToPage(currentPage - 1)}
                       aria-label="Previous page"
                       className="h-9 w-9 rounded-lg border-zinc-200 bg-white p-0 text-zinc-500 shadow-none hover:bg-zinc-50 hover:text-zinc-800 disabled:bg-zinc-50 disabled:text-zinc-300 disabled:opacity-100"
                     >
@@ -1005,7 +1051,7 @@ export default function AdminEventsPage() {
                         key={pageNumber}
                         type="button"
                         variant="outline"
-                        onClick={() => setCurrentPage(pageNumber)}
+                        onClick={() => goToPage(pageNumber)}
                         aria-current={pageNumber === currentPage ? "page" : undefined}
                         className={`h-9 w-9 rounded-lg p-0 text-sm font-semibold shadow-none ${
                           pageNumber === currentPage
@@ -1020,7 +1066,7 @@ export default function AdminEventsPage() {
                       type="button"
                       variant="outline"
                       disabled={currentPage >= pageCount}
-                      onClick={() => setCurrentPage((page) => Math.min(pageCount, page + 1))}
+                      onClick={() => goToPage(currentPage + 1)}
                       aria-label="Next page"
                       className="h-9 w-9 rounded-lg border-zinc-200 bg-white p-0 text-zinc-500 shadow-none hover:bg-zinc-50 hover:text-zinc-800 disabled:bg-zinc-50 disabled:text-zinc-300 disabled:opacity-100"
                     >
@@ -1123,7 +1169,7 @@ export default function AdminEventsPage() {
             <Button
               type="button"
               onClick={() => void handleSubmit()}
-              disabled={isBusy}
+              disabled={isBusy || loading}
               className="h-10 w-full bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 md:col-span-2 xl:col-span-3"
             >
               {saving ? (
@@ -1145,7 +1191,16 @@ export default function AdminEventsPage() {
       <AdminEventDialog
         open={Boolean(editingEvent)}
         title={editingEvent ? `Edit ${editingEvent.eventName}` : "Edit Event"}
-        description="Update the event registry details here. Name, location, and date can be refreshed without leaving this page."
+        description={editingEvent?.eventKey && (
+          <div className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5">
+            <dl>
+              <dt className="text-xs font-semibold text-zinc-900">Event key</dt>
+              <dd className="mt-1 select-all font-mono text-xs leading-relaxed text-zinc-700 [overflow-wrap:anywhere]">
+                {editingEvent.eventKey}
+              </dd>
+            </dl>
+          </div>
+        )}
         onClose={closeEditDialog}
       >
         <div className="space-y-4">
@@ -1226,10 +1281,6 @@ export default function AdminEventsPage() {
             <span className="mt-1 block text-xs text-zinc-500">
               Status changes apply only to the registry record itself.
             </span>
-          </div>
-
-          <div className="rounded-xl border border-zinc-300 bg-white/80 p-4 text-xs leading-relaxed text-zinc-500">
-            The event key stays stable here and is not edited from the UI, so event mapping remains consistent while details are updated.
           </div>
 
           <div className="space-y-2">

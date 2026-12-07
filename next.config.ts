@@ -6,6 +6,13 @@ const nextConfig: NextConfig = {
   },
   agentRules: false,
   poweredByHeader: false,
+  async redirects() {
+    return [
+      { source: "/dashboard", destination: "/admin", permanent: false },
+      { source: "/select-workspace", destination: "/choose-persona", permanent: false },
+      { source: "/event-submissions", destination: "/admin/event-submissions", permanent: false },
+    ];
+  },
   async headers() {
     return [{
       source: "/:path*",

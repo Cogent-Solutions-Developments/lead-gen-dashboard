@@ -10,7 +10,7 @@ export default function NotFoundPage() {
           The page may have moved, or your account may not have access to it.
         </p>
         <Link
-          href="/dashboard"
+          href="/admin"
           className="mt-7 inline-flex h-11 items-center justify-center bg-zinc-950 px-5 text-sm font-semibold text-white transition-colors hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-700 focus-visible:ring-offset-2"
         >
           Return to dashboard

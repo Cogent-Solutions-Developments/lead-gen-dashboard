@@ -1,8 +1,8 @@
 # Supernizo Light
 
-The Light frontend provides user and role administration and launches Autocall
-through the Supernizo SSO handoff. Business data and authentication remain in
-the LeadGen backend.
+Supernizo Light is the super administrator portal. It provides user and role
+administration, campaign and outreach operations, and Autocall access through
+the Supernizo SSO handoff. Staff, managers, and CEOs use Supernizo Heavy.
 
 ## Local development
 

@@ -20,9 +20,6 @@ import type {
   CreateCampaignResponse,
   DeleteBlockedDetail,
   DeleteCampaignResponse,
-  DashboardKpiLeaderboard,
-  DashboardPeriod,
-  DashboardPersonalSummary,
   DashboardStats,
   DeleteCampaignResult,
   DeleteBlocker,
@@ -99,9 +96,6 @@ export type {
   CreateCampaignResponse,
   DeleteBlockedDetail,
   DeleteCampaignResponse,
-  DashboardKpiLeaderboard,
-  DashboardPeriod,
-  DashboardPersonalSummary,
   DashboardStats,
   DeleteCampaignResult,
   DeleteBlocker,
@@ -196,29 +190,6 @@ export async function getDashboardStats() {
     "/api/delegates/dashboard/stats"
   );
   return data;
-}
-
-export async function getDashboardPersonalSummary(params?: { date?: string; period?: DashboardPeriod }) {
-  const { data } = await apiClientDelegate.get<DashboardPersonalSummary>(
-    "/api/delegates/dashboard/personal-summary",
-    { params: { date: params?.date, period: params?.period } }
-  );
-  return {
-    ...data,
-    statuses: Array.isArray(data.statuses) ? data.statuses : [],
-    items: Array.isArray(data.items) ? data.items : [],
-  };
-}
-
-export async function getDashboardKpiLeaderboard(params?: { date?: string; period?: DashboardPeriod }) {
-  const { data } = await apiClientDelegate.get<DashboardKpiLeaderboard>(
-    "/api/delegates/dashboard/kpi-leaderboard",
-    { params: { date: params?.date, period: params?.period } }
-  );
-  return {
-    ...data,
-    runners: Array.isArray(data.runners) ? data.runners : [],
-  };
 }
 
 export async function getDashboardDistribution() {
