@@ -164,6 +164,8 @@ export function OutreachMailWebhookSettings({ onBack, initialDepartment = "sales
   const [renameValue, setRenameValue] = useState("");
   const [renameSenderEmail, setRenameSenderEmail] = useState("");
   const [renaming, setRenaming] = useState(false);
+  const canSetSenderEmail = playground || selectedDepartment === "sales";
+  const canEditSenderEmail = !!renameTarget && (playground || renameTarget.department === "sales");
 
   const loadConfiguration = useCallback(async () => {
     setLoading(true);
@@ -224,7 +226,7 @@ export function OutreachMailWebhookSettings({ onBack, initialDepartment = "sales
         name: normalizedName,
         webhookUrl: normalizedUrl,
         isActive: newWebhookActive,
-        senderEmail: !playground && selectedDepartment === "sales" ? senderEmail.trim() : undefined,
+        senderEmail: canSetSenderEmail ? senderEmail.trim() : undefined,
       });
       setWebhookUrl("");
       setSenderEmail("");
@@ -270,7 +272,7 @@ export function OutreachMailWebhookSettings({ onBack, initialDepartment = "sales
       const sender = renameSenderEmail.trim();
       await updateDepartmentMailWebhook(renameTarget.id, {
         name: normalizedName,
-        senderEmail: !playground && renameTarget.department === "sales" && sender !== (renameTarget.senderEmail ?? "")
+        senderEmail: canEditSenderEmail && sender !== (renameTarget.senderEmail ?? "")
           ? sender : undefined,
       });
       toast.success("Mail webhook updated");
@@ -323,7 +325,7 @@ export function OutreachMailWebhookSettings({ onBack, initialDepartment = "sales
               <div>
                 <p className="mb-1 text-xs font-medium text-slate-400">{playground ? "Playground / Mail webhooks" : "Settings / Outreach Configuration / Mail webhook"}</p>
                 <h2 className="font-semibold text-slate-900">{playground ? "Playground mail webhooks" : "Mail webhook"}</h2>
-                <p className="text-sm text-slate-500">{playground ? "Playground-only Make.com email webhooks" : "Manage Make.com mail delivery webhooks by department"}</p>
+                <p className="text-sm text-slate-500">{playground ? "Manage Make.com webhooks for warm-up and Roundtable" : "Manage Make.com mail delivery webhooks by department"}</p>
               </div>
             </div>
           </div>
@@ -371,7 +373,7 @@ export function OutreachMailWebhookSettings({ onBack, initialDepartment = "sales
               <input type="checkbox" checked={newWebhookActive} onChange={(event) => setNewWebhookActive(event.target.checked)} disabled={creating} className="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900" />Active now
             </label>
             <Button type="submit" disabled={creating || webhookName.trim().length < 3 || !webhookUrl.trim()} className="h-10 lg:col-start-4 lg:row-start-2">{creating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Webhook className="mr-2 h-4 w-4" />}Add webhook</Button>
-            {!playground && selectedDepartment === "sales" ? (
+            {canSetSenderEmail ? (
               <div className="grid gap-1 lg:col-span-2">
                 <label className="block text-sm font-medium text-slate-700" htmlFor="mail-webhook-sender">Sender email</label>
                 <Input id="mail-webhook-sender" type="email" value={senderEmail} onChange={(event) => setSenderEmail(event.target.value)} maxLength={120} disabled={creating} />
@@ -421,7 +423,7 @@ export function OutreachMailWebhookSettings({ onBack, initialDepartment = "sales
         target={renameTarget}
         value={renameValue}
         senderEmail={renameSenderEmail}
-        showSenderEmail={!playground && renameTarget?.department === "sales"}
+        showSenderEmail={canEditSenderEmail}
         busy={renaming}
         onValueChange={setRenameValue}
         onSenderEmailChange={setRenameSenderEmail}

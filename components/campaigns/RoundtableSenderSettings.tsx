@@ -67,12 +67,12 @@ export function RoundtableSenderSettings({ campaignId, onAvailabilityChange }: {
   return (
     <Card className="mt-3 border-slate-200 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-900">
       <h2 className="text-base font-semibold text-slate-950 dark:text-zinc-50">Allowed sender emails</h2>
-      <p className="mt-1 text-sm text-slate-600 dark:text-zinc-400">Choose which Sales addresses can send email for this campaign.</p>
+      <p className="mt-1 text-sm text-slate-600 dark:text-zinc-400">Choose which Sales and Playground addresses can send email for this campaign.</p>
       {config ? (
         <>
           {available.size === 0 ? (
             <p className="mt-3 text-sm text-slate-600 dark:text-zinc-400">
-              Add sender emails to active Sales mail webhooks in <Link href="/settings" className="underline">Settings</Link>.
+              Set a sender email on an active webhook in <Link href="/settings" className="underline">Sales settings</Link> or <Link href="/playground/mail-webhooks" className="underline">Playground</Link>.
             </p>
           ) : null}
           {options.length > 0 ? (
