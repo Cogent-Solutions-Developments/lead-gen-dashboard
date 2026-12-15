@@ -127,6 +127,7 @@ export type CampaignListItem = {
   campaignKind?: import("./campaignNavigation").CampaignKind;
   manualUpload?: boolean;
   campaignSource?: string | null;
+  cloneSummary?: import("./campaignReuse").CampaignCloneSummary;
   createdByUserId?: string | null;
   createdByUsername?: string | null;
   createdByUserDisplayName?: string | null;
@@ -171,6 +172,7 @@ export type CampaignListParams = {
   date?: string;
   timezone?: string;
   includeCategories?: boolean;
+  includeCloneSummary?: boolean;
 };
 
 export type CampaignListResponse = {

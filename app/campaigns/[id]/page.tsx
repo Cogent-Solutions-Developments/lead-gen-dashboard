@@ -3,6 +3,7 @@
 import { playgroundHref } from "@/lib/playgroundScope";
 import { EmailSequenceTemplateEditor } from "@/components/campaigns/EmailSequenceTemplateEditor";
 import { RoundtableSenderSettings } from "@/components/campaigns/RoundtableSenderSettings";
+import { CampaignLineagePanel } from "@/components/campaigns/CampaignLineagePanel";
 
 import { LeadSheetPanel, LeadSheetFilterButtons, leadSheetToolbarClassName } from "@/components/leads/LeadSheetPresentation";
 
@@ -3811,6 +3812,10 @@ function CampaignDetailView({ campaignId, isRoundtable }: { campaignId: string; 
       {canManageLeadActions && isRoundtableCampaign && persona === "sales" ? (
         <RoundtableSenderSettings campaignId={campaignId} onAvailabilityChange={setRoundtableSendersReady} />
       ) : null}
+
+      {canManageLeadActions && campaign && !isRoundtable && !isRoundtableCampaign && (
+        <CampaignLineagePanel key={`${persona}:${campaignId}`} campaignId={campaignId} persona={persona} />
+      )}
 
       {canManageLeadActions && uploadImportSummary ? (
         <Card className="relative mt-3 overflow-hidden rounded-2xl border border-emerald-200/80 bg-[linear-gradient(160deg,rgba(236,253,245,0.92)_0%,rgba(255,255,255,0.92)_60%,rgba(240,253,250,0.84)_100%)] p-5 shadow-[0_16px_28px_-24px_rgba(5,150,105,0.68)]">

@@ -1,6 +1,7 @@
 export const CAMPAIGN_PAGE_QUERY_PARAM = "page";
 export const CAMPAIGN_RETURN_PAGE_QUERY_PARAM = "fromPage";
 export const CAMPAIGN_SELECTED_QUERY_PARAM = "selected";
+export const CAMPAIGN_LOCATE_QUERY_PARAM = "locate";
 export const CAMPAIGN_KIND_QUERY_PARAM = "campaignKind";
 export const CAMPAIGN_UPLOAD_PATH = "/campaigns/upload";
 export const ROUNDTABLE_PATH = "/roundtable";
@@ -70,4 +71,11 @@ export function buildCampaignListReturnHref(page: number, campaignId: string, ki
   params.set(CAMPAIGN_SELECTED_QUERY_PARAM, campaignId);
 
   return `${getCampaignListPath(kind)}?${params.toString()}`;
+}
+
+export function buildCampaignCardHref(campaignId: string, page = 1) {
+  const params = new URLSearchParams({ [CAMPAIGN_LOCATE_QUERY_PARAM]: campaignId });
+  const safePage = parseCampaignPageParam(String(page));
+  if (safePage > 1) params.set(CAMPAIGN_PAGE_QUERY_PARAM, String(safePage));
+  return `/campaigns?${params.toString()}`;
 }

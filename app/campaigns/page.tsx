@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import {
   Plus,
   Copy,
+  GitFork,
   Loader2,
   Filter,
   Play,
@@ -52,10 +53,14 @@ import { usePersona } from "@/hooks/usePersona";
 import { useAuth } from "@/hooks/useAuth";
 import type { Persona } from "@/lib/persona";
 import { ReuseCampaignDialog } from "@/components/campaigns/ReuseCampaignDialog";
+import { CampaignClonesDialog } from "@/components/campaigns/CampaignLineagePanel";
 import { CampaignEventFilters, type CampaignEventFilterValues } from "@/components/campaigns/CampaignEventFilters";
 import { CampaignActionDialog } from "@/components/campaigns/CampaignActionDialog";
 import {
+  buildCampaignCardHref,
   buildCampaignDetailHref,
+  buildCampaignListReturnHref,
+  CAMPAIGN_LOCATE_QUERY_PARAM,
   CAMPAIGN_PAGE_QUERY_PARAM,
   CAMPAIGN_SELECTED_QUERY_PARAM,
   ROUNDTABLE_PATH,
@@ -71,6 +76,7 @@ import {
   parseDbTimestamp,
   type CampaignInfoCache,
 } from "@/lib/campaignFilters";
+import { getCampaignListIndex } from "@/lib/campaignReuse";
 import { invalidateCampaignPages, loadCampaignPage, readCampaignPage } from "@/lib/campaignPageCache";
 
 const statusConfig: Record<
@@ -113,6 +119,7 @@ const statusConfig: Record<
 
 const CAMPAIGN_LIST_POLL_MS = 30000;
 const CAMPAIGN_PAGE_SIZE = 5;
+const EMPTY_CAMPAIGN_FILTERS: CampaignFilterSnapshot = { eventName: "", date: "", categories: [] };
 const CONTENT_JOB_ACTIVE_STATES = new Set(["PENDING", "QUEUED", "STARTED", "PROGRESS", "RETRY", "PAUSING"]);
 
 type CampaignContentGenerationStatus = "preparing" | "running" | "stopping" | "paused";
@@ -339,6 +346,7 @@ function CampaignListPage({ isRoundtable }: { isRoundtable: boolean }) {
   const searchParams = useSearchParams();
   const initialPage = parseCampaignPageParam(searchParams.get(CAMPAIGN_PAGE_QUERY_PARAM));
   const selectedCampaignId = searchParams.get(CAMPAIGN_SELECTED_QUERY_PARAM);
+  const campaignIdToLocate = searchParams.get(CAMPAIGN_LOCATE_QUERY_PARAM);
   const [items, setItems] = useState<CampaignListItem[]>([]);
   const [totalItems, setTotalItems] = useState(0);
   const [loadedQueryKey, setLoadedQueryKey] = useState("");
@@ -358,7 +366,8 @@ function CampaignListPage({ isRoundtable }: { isRoundtable: boolean }) {
   const [dateFilter, setDateFilter] = useState("");
   const [eventFilters, setEventFilters] = useState<CampaignEventFilterValues>({ eventYear: "" });
   const [reuseTarget, setReuseTarget] = useState<CampaignListItem | null>(null);
-  const [appliedFilters, setAppliedFilters] = useState<CampaignFilterSnapshot>({ eventName: "", date: "", categories: [] });
+  const [cloneListTarget, setCloneListTarget] = useState<CampaignListItem | null>(null);
+  const [appliedFilters, setAppliedFilters] = useState(EMPTY_CAMPAIGN_FILTERS);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(() => initialPage);
   const itemsPerPage = CAMPAIGN_PAGE_SIZE;
@@ -384,7 +393,7 @@ function CampaignListPage({ isRoundtable }: { isRoundtable: boolean }) {
   const selectedCampaignRowRef = useRef<HTMLDivElement | null>(null);
   const contentGenerationControllersRef = useRef<Map<string, AbortController>>(new Map());
   const contentGenerationStopRequestedRef = useRef<Set<string>>(new Set());
-  const previousCampaignFiltersRef = useRef<CampaignFilterSnapshot>({ eventName: "", date: "", categories: [] });
+  const previousCampaignFiltersRef = useRef(EMPTY_CAMPAIGN_FILTERS);
   const latestFetchRef = useRef(0);
   const fetchInProgressRef = useRef(false);
   const activeCampaignsRef = useRef(false);
@@ -404,7 +413,8 @@ function CampaignListPage({ isRoundtable }: { isRoundtable: boolean }) {
     categories: appliedFilters.categories,
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     includeCategories: true,
-  }), [currentPage, itemsPerPage, appliedFilters, isRoundtable, persona]);
+    includeCloneSummary: canCloneCampaigns || undefined,
+  }), [currentPage, itemsPerPage, appliedFilters, isRoundtable, persona, canCloneCampaigns]);
   const queryKey = JSON.stringify([cacheScope, pageParams]);
   const currentQueryRef = useRef({ cacheScope, pageParams, queryKey, persona });
   useEffect(() => {
@@ -425,6 +435,7 @@ function CampaignListPage({ isRoundtable }: { isRoundtable: boolean }) {
         params.set(CAMPAIGN_PAGE_QUERY_PARAM, String(nextPage));
       }
       params.delete(CAMPAIGN_SELECTED_QUERY_PARAM);
+      params.delete(CAMPAIGN_LOCATE_QUERY_PARAM);
 
       const nextQuery = params.toString();
       router.replace(nextQuery ? `${pathname}?${nextQuery}` : pathname, { scroll: false });
@@ -438,13 +449,8 @@ function CampaignListPage({ isRoundtable }: { isRoundtable: boolean }) {
   }, [searchParams]);
 
   useEffect(() => {
-    if (loading || !selectedCampaignId) return;
-    selectedCampaignRowRef.current?.scrollIntoView({ block: "nearest" });
-  }, [loading, selectedCampaignId]);
-
-  useEffect(() => {
-    if (!selectedCampaignId) listViewportRef.current?.scrollTo({ top: 0 });
-  }, [currentPage, selectedCampaignId]);
+    if (!selectedCampaignId && !campaignIdToLocate) listViewportRef.current?.scrollTo({ top: 0 });
+  }, [currentPage, selectedCampaignId, campaignIdToLocate]);
 
   const fetchData = useCallback(async (options?: { silent?: boolean; showErrors?: boolean; force?: boolean }) => {
     const silent = Boolean(options?.silent);
@@ -626,12 +632,12 @@ function CampaignListPage({ isRoundtable }: { isRoundtable: boolean }) {
     }
   }, [activeCategoryIndex, isCategoryPickerOpen, visibleCategoryOptions]);
 
-  const clearCategories = () => {
+  const clearCategories = useCallback(() => {
     setSelectedCategories([]);
     setCategorySearch("");
     setIsCategoryPickerOpen(false);
     setActiveCategoryIndex(0);
-  };
+  }, []);
 
   const toggleCategory = (value: string) => {
     setSelectedCategories((previous) =>
@@ -644,6 +650,58 @@ function CampaignListPage({ isRoundtable }: { isRoundtable: boolean }) {
   const filterResultsPending = loading || loadedQueryKey !== queryKey;
   const totalPages = Math.max(1, Math.ceil(totalItems / itemsPerPage));
   const visibleItems = useMemo(() => loadedQueryKey === queryKey ? items : [], [loadedQueryKey, queryKey, items]);
+  const selectedCampaignIsVisible = visibleItems.some((campaign) => campaign.id === selectedCampaignId);
+  const targetCampaignIsVisible = visibleItems.some((campaign) => campaign.id === campaignIdToLocate);
+  const hasAppliedFilters = didCampaignFiltersChange(EMPTY_CAMPAIGN_FILTERS, appliedFilters);
+
+  useEffect(() => {
+    if (loading || !selectedCampaignIsVisible) return;
+    selectedCampaignRowRef.current?.focus({ preventScroll: true });
+    selectedCampaignRowRef.current?.scrollIntoView({ block: "nearest" });
+  }, [loading, selectedCampaignId, selectedCampaignIsVisible]);
+
+  useEffect(() => {
+    if (!canCloneCampaigns || !campaignIdToLocate || (filterResultsPending && !loadError)) return;
+    const controller = new AbortController();
+    const selectCard = (page: number) => {
+      router.replace(playgroundHref(buildCampaignListReturnHref(page, campaignIdToLocate)), { scroll: false });
+    };
+
+    if (targetCampaignIsVisible) {
+      selectCard(currentPage);
+      return;
+    }
+
+    async function locateCard(id: string) {
+      try {
+        const index = await getCampaignListIndex(id, persona, controller.signal);
+        if (controller.signal.aborted) return;
+        const page = Math.floor(index / itemsPerPage) + 1;
+        invalidateCampaignPages();
+        if (hasAppliedFilters) {
+          previousCampaignFiltersRef.current = EMPTY_CAMPAIGN_FILTERS;
+          setAppliedFilters(EMPTY_CAMPAIGN_FILTERS);
+          setEventNameFilter("");
+          setDateFilter("");
+          setEventFilters({ eventYear: "" });
+          clearCategories();
+          toast.info("Filters cleared to show the campaign");
+        } else if (page === currentPage) {
+          await fetchData({ silent: true, force: true, showErrors: false });
+        }
+        if (!controller.signal.aborted) selectCard(page);
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        const status = (error as { status?: number } | null)?.status;
+        toast.error(status === 404 ? "Campaign is no longer available" : "Could not locate the campaign");
+        replaceCampaignPage(currentPage);
+      }
+    }
+
+    void locateCard(campaignIdToLocate);
+    return () => controller.abort();
+  }, [canCloneCampaigns, campaignIdToLocate, clearCategories, currentPage, fetchData, filterResultsPending,
+    hasAppliedFilters, itemsPerPage, loadError, persona, replaceCampaignPage, router, targetCampaignIsVisible]);
 
   useEffect(() => {
     if (!canGenerateContent || items.length === 0) return;
@@ -713,11 +771,11 @@ function CampaignListPage({ isRoundtable }: { isRoundtable: boolean }) {
   }, [selectedCategories, dateFilter, eventNameFilter, eventFilters, replaceCampaignPage]);
 
   useEffect(() => {
-    if (loading || filterResultsPending) return;
+    if (loading || filterResultsPending || campaignIdToLocate) return;
     if (currentPage > totalPages) {
       replaceCampaignPage(totalPages);
     }
-  }, [currentPage, filterResultsPending, loading, replaceCampaignPage, totalPages]);
+  }, [campaignIdToLocate, currentPage, filterResultsPending, loading, replaceCampaignPage, totalPages]);
 
   useEffect(() => {
     if (loading || metadataLoading || visibleItems.length === 0) return;
@@ -1534,6 +1592,10 @@ function CampaignListPage({ isRoundtable }: { isRoundtable: boolean }) {
                 const location = campaign.location || campaignInfo?.location;
                 const eventDate = campaign.date || campaignInfo?.date;
                 const creatorName = campaign.createdByUserDisplayName || campaign.createdByUsername || "";
+                const isClone = campaign.campaignSource === "reused_leads";
+                const sourceCampaign = campaign.cloneSummary?.sourceCampaign;
+                const cloneCount = campaign.cloneSummary?.cloneCount || 0;
+                const singleCloneId = campaign.cloneSummary?.singleCloneId;
                 const creatorText = creatorName
                   ? `${isManualUploadCampaign(campaign) ? "Uploaded" : "Created"} by ${creatorName}`
                   : "Creator not recorded";
@@ -1596,6 +1658,7 @@ function CampaignListPage({ isRoundtable }: { isRoundtable: boolean }) {
                     data-campaign-row="true"
                     data-selected={isSelectedCampaign ? "true" : undefined}
                     aria-current={isSelectedCampaign ? "true" : undefined}
+                    tabIndex={isSelectedCampaign ? -1 : undefined}
                     className={`group border-b border-zinc-300/75 transition-[background-color,box-shadow] last:border-b-0 ${
                       isSelectedCampaign
                         ? "bg-blue-50/75 shadow-[inset_4px_0_0_#2563eb,inset_0_0_0_1px_rgba(37,99,235,0.18)] dark:bg-blue-950/45 dark:shadow-[inset_4px_0_0_#60a5fa,inset_0_0_0_1px_rgba(96,165,250,0.34)]"
@@ -1637,7 +1700,7 @@ function CampaignListPage({ isRoundtable }: { isRoundtable: boolean }) {
                           </h3>
                         </Link>
 
-                        {isSuperAdmin ? (
+                        {isSuperAdmin && !isClone ? (
                           <p className="mt-1 truncate text-xs font-medium text-zinc-500">
                             {creatorText}
                           </p>
@@ -1809,7 +1872,7 @@ function CampaignListPage({ isRoundtable }: { isRoundtable: boolean }) {
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between gap-3 px-6 py-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-6 py-2.5">
                       <div className="flex min-w-0 flex-wrap items-center gap-3 text-xs text-zinc-500">
                         {location ? (
                           <span className="inline-flex min-w-0 items-center">
@@ -1828,10 +1891,47 @@ function CampaignListPage({ isRoundtable }: { isRoundtable: boolean }) {
                         ) : null}
                       </div>
 
-                      <span className="inline-flex items-center gap-1.5 text-xs text-zinc-500">
-                        <Clock className="h-3.5 w-3.5" />
-                        Created {formatCreatedAt(campaign.createdAt)}
-                      </span>
+                      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-zinc-500 md:ml-auto md:justify-end">
+                        <span className="min-w-0 break-all">
+                          ID <code className="select-all text-[11px]">{campaign.id}</code>
+                        </span>
+                        {canCloneCampaigns && (isClone || sourceCampaign || cloneCount > 0) && (
+                          <span className="inline-flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-zinc-600 dark:text-zinc-400">
+                            <GitFork className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                            {sourceCampaign ? (
+                              <span className="inline-flex min-w-0 items-center gap-1">
+                                <span className="shrink-0">Cloned from</span>
+                                <Link
+                                  href={playgroundHref(buildCampaignCardHref(sourceCampaign.id, currentPage))}
+                                  prefetch={false}
+                                  scroll={false}
+                                  className="min-w-0 truncate rounded-sm font-semibold text-blue-700 underline-offset-2 hover:underline dark:text-blue-300 sm:max-w-52"
+                                  title={`${sourceCampaign.name} · ID ${sourceCampaign.id}`}
+                                >
+                                  {sourceCampaign.name}
+                                </Link>
+                              </span>
+                            ) : isClone && <span>Cloned campaign</span>}
+                            {singleCloneId ? (
+                              <Link href={playgroundHref(buildCampaignCardHref(singleCloneId, currentPage))}
+                                prefetch={false} scroll={false}
+                                className="rounded-sm font-semibold text-blue-700 underline-offset-2 hover:underline dark:text-blue-300"
+                                title={`Go to clone · ID ${singleCloneId}`}>
+                                1 clone
+                              </Link>
+                            ) : cloneCount > 0 && (
+                              <button type="button" aria-haspopup="dialog" onClick={() => setCloneListTarget(campaign)}
+                                className="rounded-sm font-semibold text-blue-700 underline-offset-2 hover:underline dark:text-blue-300">
+                                {cloneCount} {cloneCount === 1 ? "clone" : "clones"}
+                              </button>
+                            )}
+                          </span>
+                        )}
+                        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                          <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                          Created {formatCreatedAt(campaign.createdAt)}
+                        </span>
+                      </div>
                     </div>
                   </motion.div>
                 );
@@ -1885,13 +1985,26 @@ function CampaignListPage({ isRoundtable }: { isRoundtable: boolean }) {
         </div>
       </div>
 
-      {canCloneCampaigns && reuseTarget && <ReuseCampaignDialog key={`${persona}:${reuseTarget.id}`} campaignId={reuseTarget.id} persona={persona}
-        onClose={() => setReuseTarget(null)} onCreated={(id, count) => {
+      {canCloneCampaigns && reuseTarget && <ReuseCampaignDialog key={`${persona}:${reuseTarget.id}`} campaignId={reuseTarget.id} campaignName={reuseTarget.name} persona={persona}
+        onClose={() => setReuseTarget(null)}
+        onOpenExisting={(id) => {
           invalidateCampaignPages();
           setReuseTarget(null);
-          toast.success(`Created a new campaign with ${count} leads.`);
-          router.push(playgroundHref(buildCampaignDetailHref(id, 1)));
+          router.push(playgroundHref(buildCampaignCardHref(id, currentPage)), { scroll: false });
+        }}
+        onCreated={(id, count) => {
+          invalidateCampaignPages();
+          setReuseTarget(null);
+          toast.success("Campaign cloned", {
+            description: `${count.toLocaleString()} ${count === 1 ? "lead" : "leads"} copied from ${reuseTarget.name}.`,
+          });
+          router.push(playgroundHref(buildCampaignCardHref(id, currentPage)), { scroll: false });
         }} />}
+
+      {canCloneCampaigns && cloneListTarget && (
+        <CampaignClonesDialog key={`${persona}:${cloneListTarget.id}`} campaignId={cloneListTarget.id}
+          name={cloneListTarget.name} persona={persona} page={currentPage} onClose={() => setCloneListTarget(null)} />
+      )}
 
       <CampaignActionDialog
         open={Boolean(dialogTarget)}

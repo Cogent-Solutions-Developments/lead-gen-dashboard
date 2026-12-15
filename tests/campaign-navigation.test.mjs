@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
+  buildCampaignCardHref,
   buildCampaignDetailHref,
   buildCampaignListReturnHref,
   didCampaignFiltersChange,
@@ -26,6 +27,14 @@ test("campaign return links restore the page and identify the selected campaign"
     "/campaigns?page=5&selected=campaign-123"
   );
   assert.equal(buildCampaignListReturnHref(1, "campaign-123"), "/campaigns?selected=campaign-123");
+});
+
+test("campaign relationship links carry an ID to the list locator", () => {
+  assert.equal(buildCampaignCardHref("source-123"), "/campaigns?locate=source-123");
+  assert.equal(buildCampaignCardHref("clone-456", 3), "/campaigns?locate=clone-456&page=3");
+  assert.match(campaignListSource, /buildCampaignCardHref\(sourceCampaign\.id, currentPage\)/);
+  assert.match(campaignListSource, /buildCampaignCardHref\(singleCloneId, currentPage\)/);
+  assert.match(campaignListSource, /focus\(\{ preventScroll: true \}\)/);
 });
 
 test("roundtable shares the campaign upload form and preserves its own detail and return links", () => {
