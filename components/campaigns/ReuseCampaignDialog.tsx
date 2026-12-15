@@ -132,7 +132,7 @@ export function ReuseCampaignDialog({ campaignId, campaignName, persona, onClose
             <Button type="button" variant="outline" disabled={busy || !canSubmit} onClick={() => void createCampaign(true)}>
               {busy ? "Creating…" : "Create another clone"}
             </Button>
-            <Button ref={existingButtonRef} type="button" disabled={busy} onClick={() => onOpenExisting(existing.id)}>Open existing clone</Button>
+            <Button ref={existingButtonRef} type="button" disabled={busy} onClick={() => onOpenExisting(existing.id)}>Go to existing clone</Button>
           </>
         ) : (
           <Button type="submit" disabled={busy || !canSubmit}>{busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{busy ? "Creating…" : "Create campaign"}</Button>

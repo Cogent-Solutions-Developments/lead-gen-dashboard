@@ -20,6 +20,7 @@ export type CampaignReference = {
 export type CampaignCloneSummary = {
   sourceCampaign: CampaignReference | null;
   cloneCount: number;
+  singleCloneId?: string | null;
 };
 
 export type CampaignLineage = {
@@ -47,6 +48,11 @@ export async function getCampaignLineage(id: string, persona: Persona, offset: n
     signal,
   });
   return data;
+}
+
+export async function getCampaignListIndex(id: string, persona: Persona, signal: AbortSignal) {
+  const { data } = await apiClient.get<{ index: number }>(`${campaignPath(id, persona)}/list-position`, { signal });
+  return data.index;
 }
 
 export async function reuseCampaign(id: string, persona: Persona, payload: {
