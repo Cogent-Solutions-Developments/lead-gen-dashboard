@@ -128,3 +128,49 @@ for (const [persona, prefix] of departments) {
     } finally { globalThis.window = previous; }
   });
 }
+
+test("clone conflicts return the existing campaign and allow explicit confirmation with the same request ID", async () => {
+  const campaign = {
+    id: "existing-clone",
+    name: "Expo 2027",
+    category: "Sponsors",
+    eventDate: "2027-05-10",
+    createdAt: "2026-12-15T10:00:00Z",
+  };
+  const calls = [];
+  const dependencies = {
+    "@/lib/playgroundScope": playgroundScope,
+    "@/lib/auth": { attachAuthToken: (config) => config },
+    "@/lib/devNgrok": { getLocalDevNgrokHeaders: () => ({}) },
+    "./campaignPageCache": campaignPageCache,
+    axios: {
+      default: {
+        create: (clientConfig) => axios.create({
+          ...clientConfig,
+          async adapter(config) {
+            const payload = JSON.parse(config.data);
+            calls.push(payload);
+            assert.equal(config.url, "/api/delegate-sales/campaigns/source/reuse");
+            assert.equal(config.method, "post");
+            if (!payload.allowDuplicate) {
+              const response = { config, status: 409, data: { detail: { code: "campaign_clone_exists", existingCampaign: campaign } } };
+              throw new axios.AxiosError("Conflict", "ERR_BAD_REQUEST", config, undefined, response);
+            }
+            return { config, status: 200, data: { id: "new-clone", reusedLeads: 3 } };
+          },
+        }),
+      },
+    },
+  };
+  const { reuseCampaign } = load("lib/campaignReuse.ts", {
+    "@/lib/apiClient": load("lib/apiClient.ts", dependencies),
+  });
+  const payload = { eventRegistryId: "event", category: "Sponsors", requestId: "request" };
+  const conflict = await reuseCampaign("source", "delegate-sales", payload);
+  assert.equal(conflict.type, "existing");
+  assert.equal(conflict.campaign, campaign);
+  const created = await reuseCampaign("source", "delegate-sales", { ...payload, allowDuplicate: true });
+  assert.equal(created.type, "created");
+  assert.equal(created.id, "new-clone");
+  assert.deepEqual(calls, [payload, { ...payload, allowDuplicate: true }]);
+});

@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import {
   Plus,
   Copy,
+  GitFork,
   Loader2,
   Filter,
   Play,
@@ -404,7 +405,8 @@ function CampaignListPage({ isRoundtable }: { isRoundtable: boolean }) {
     categories: appliedFilters.categories,
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     includeCategories: true,
-  }), [currentPage, itemsPerPage, appliedFilters, isRoundtable, persona]);
+    includeCloneSummary: canCloneCampaigns || undefined,
+  }), [currentPage, itemsPerPage, appliedFilters, isRoundtable, persona, canCloneCampaigns]);
   const queryKey = JSON.stringify([cacheScope, pageParams]);
   const currentQueryRef = useRef({ cacheScope, pageParams, queryKey, persona });
   useEffect(() => {
@@ -1534,8 +1536,11 @@ function CampaignListPage({ isRoundtable }: { isRoundtable: boolean }) {
                 const location = campaign.location || campaignInfo?.location;
                 const eventDate = campaign.date || campaignInfo?.date;
                 const creatorName = campaign.createdByUserDisplayName || campaign.createdByUsername || "";
+                const isClone = campaign.campaignSource === "reused_leads";
+                const sourceCampaign = campaign.cloneSummary?.sourceCampaign;
+                const cloneCount = campaign.cloneSummary?.cloneCount || 0;
                 const creatorText = creatorName
-                  ? `${isManualUploadCampaign(campaign) ? "Uploaded" : "Created"} by ${creatorName}`
+                  ? `${isClone ? "Cloned" : isManualUploadCampaign(campaign) ? "Uploaded" : "Created"} by ${creatorName}`
                   : "Creator not recorded";
                 const detailHref = playgroundHref(buildCampaignDetailHref(campaign.id, currentPage, isRoundtable ? "roundtable" : undefined));
                 const contentGenerationState =
@@ -1636,6 +1641,33 @@ function CampaignListPage({ isRoundtable }: { isRoundtable: boolean }) {
                             {campaign.name}
                           </h3>
                         </Link>
+
+                        {canCloneCampaigns && (isClone || sourceCampaign || cloneCount > 0) && (
+                          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                            {sourceCampaign ? (
+                              <span className="inline-flex min-w-0 items-center gap-1 text-zinc-600 dark:text-zinc-400">
+                                <GitFork className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                <span className="shrink-0">Cloned from</span>
+                                <Link
+                                  href={playgroundHref(buildCampaignDetailHref(sourceCampaign.id, 1))}
+                                  className="min-w-0 truncate rounded-sm font-semibold text-blue-700 underline-offset-2 hover:underline dark:text-blue-300"
+                                  title={sourceCampaign.name}
+                                >
+                                  {sourceCampaign.name}
+                                </Link>
+                              </span>
+                            ) : isClone && (
+                              <span className="inline-flex items-center gap-1 font-medium text-zinc-600 dark:text-zinc-400">
+                                <GitFork className="h-3.5 w-3.5" aria-hidden="true" />Cloned campaign
+                              </span>
+                            )}
+                            {cloneCount > 0 && (
+                              <Link href={detailHref} className="rounded-sm font-semibold text-blue-700 underline-offset-2 hover:underline dark:text-blue-300">
+                                {cloneCount} {cloneCount === 1 ? "clone" : "clones"}
+                              </Link>
+                            )}
+                          </div>
+                        )}
 
                         {isSuperAdmin ? (
                           <p className="mt-1 truncate text-xs font-medium text-zinc-500">
@@ -1885,11 +1917,19 @@ function CampaignListPage({ isRoundtable }: { isRoundtable: boolean }) {
         </div>
       </div>
 
-      {canCloneCampaigns && reuseTarget && <ReuseCampaignDialog key={`${persona}:${reuseTarget.id}`} campaignId={reuseTarget.id} persona={persona}
-        onClose={() => setReuseTarget(null)} onCreated={(id, count) => {
+      {canCloneCampaigns && reuseTarget && <ReuseCampaignDialog key={`${persona}:${reuseTarget.id}`} campaignId={reuseTarget.id} campaignName={reuseTarget.name} persona={persona}
+        onClose={() => setReuseTarget(null)}
+        onOpenExisting={(id) => {
           invalidateCampaignPages();
           setReuseTarget(null);
-          toast.success(`Created a new campaign with ${count} leads.`);
+          router.push(playgroundHref(buildCampaignDetailHref(id, 1)));
+        }}
+        onCreated={(id, count) => {
+          invalidateCampaignPages();
+          setReuseTarget(null);
+          toast.success("Campaign cloned", {
+            description: `${count.toLocaleString()} ${count === 1 ? "lead" : "leads"} copied from ${reuseTarget.name}.`,
+          });
           router.push(playgroundHref(buildCampaignDetailHref(id, 1)));
         }} />}
 
