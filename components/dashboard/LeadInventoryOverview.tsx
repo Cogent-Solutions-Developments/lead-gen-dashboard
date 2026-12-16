@@ -31,7 +31,7 @@ import type { DashboardLeadInventory, DashboardLeadInventoryItem } from "@/lib/a
 import { ChartCard, SummaryMetric } from "@/components/dashboard/DashboardPresentation";
 import { OutreachTrackingPanel } from "@/components/dashboard/OutreachTrackingPanel";
 import { DashboardLeadResults } from "@/components/dashboard/DashboardLeadResults";
-import type { DashboardLeadFilters, LeadType } from "@/lib/dashboardLeadApi";
+import { formatLeadRepeatRate, type DashboardLeadFilters, type LeadType } from "@/lib/dashboardLeadApi";
 
 type InventoryTab = "quality" | "volume" | "departments" | "outreach";
 
@@ -52,10 +52,6 @@ const TABS: Array<{ id: InventoryTab; label: string; icon: typeof ShieldCheck }>
 
 function number(value: number) {
   return Number(value || 0).toLocaleString();
-}
-
-function percent(value: number) {
-  return `${Math.round(Number(value || 0))}%`;
 }
 
 function shortEventName(value: string, maxLength: number) {
@@ -98,9 +94,7 @@ export function LeadInventoryOverview({
     [denseCharts, items]
   );
   const selectedEvent = items.find((item) => item.canonicalEventKey === selectedKey) || items[0] || null;
-  const duplicateRate = data?.totals.rawLeads
-    ? (Number(data.totals.duplicateLeads || 0) / Number(data.totals.rawLeads)) * 100
-    : 0;
+  const repeatRate = data?.totals.rawLeads ? data.totals.duplicateLeads / data.totals.rawLeads : 0;
   const pieData = useMemo(
     () => [
       { name: "Unique", value: Number(data?.totals.uniqueLeads || 0) },
@@ -209,12 +203,12 @@ export function LeadInventoryOverview({
           aria-labelledby="inventory-tab-quality"
           className="grid gap-4 2xl:grid-cols-[minmax(0,1.4fr)_minmax(22rem,.6fr)]"
         >
-          <ChartCard title="Data quality" subtitle="System totals and repeat health" className="min-h-[38rem]">
+          <ChartCard title="Data quality" subtitle="Shared campaign leads" className="min-h-[38rem]">
             <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-2 min-[1780px]:grid-cols-4">
               <SummaryMetric icon={Database} label="All rows" value={number(data.totals.rawLeads)} detail="Includes repeats" tone="bg-blue-50 text-blue-700" />
-              <SummaryMetric icon={UsersRound} label="Unique" value={number(data.totals.uniqueLeads)} detail="Across the system" tone="bg-emerald-50 text-emerald-700" />
-              <SummaryMetric icon={Copy} label="Repeats" value={number(data.totals.duplicateLeads)} detail={`${percent(duplicateRate)} of all rows`} tone="bg-amber-50 text-amber-700" />
-              <SummaryMetric icon={Layers3} label="Event reach" value={number(data.totals.eventUniqueLeads)} detail={`${number(data.totals.crossEventRepeats)} cross-event repeats`} tone="bg-violet-50 text-violet-700" />
+              <SummaryMetric icon={UsersRound} label="Unique" value={number(data.totals.uniqueLeads)} detail="Counted once per event" tone="bg-emerald-50 text-emerald-700" />
+              <SummaryMetric icon={Copy} label="Repeats" value={number(data.totals.duplicateLeads)} detail={`${formatLeadRepeatRate(repeatRate)} of all rows`} tone="bg-amber-50 text-amber-700" />
+              <SummaryMetric icon={Layers3} label="Cross-event repeats" value={number(data.totals.crossEventRepeats)} detail="Additional appearances in other events" tone="bg-violet-50 text-violet-700" />
             </div>
 
             <div className="mt-4 grid items-center gap-4 border-t border-zinc-100 pt-4 lg:grid-cols-[minmax(18rem,.8fr)_minmax(14rem,.4fr)]">
@@ -229,7 +223,7 @@ export function LeadInventoryOverview({
                 </ResponsiveContainer>
                 <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
                   <div>
-                    <p className="text-4xl font-light tabular-nums text-zinc-950">{percent(duplicateRate)}</p>
+                    <p className="text-4xl font-light tabular-nums text-zinc-950">{formatLeadRepeatRate(repeatRate)}</p>
                     <p className="mt-1 text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-zinc-400">repeat rate</p>
                   </div>
                 </div>
@@ -254,7 +248,7 @@ export function LeadInventoryOverview({
             </div>
           </ChartCard>
 
-          <ChartCard title="Event detail" subtitle="Inventory totals across campaigns for the selected event" className="flex min-h-[38rem] flex-col">
+          <ChartCard title="Event detail" subtitle="Shared campaign leads for the selected event" className="flex min-h-[38rem] flex-col">
             {selectedEvent ? (
               <div className="mt-5 flex flex-1 flex-col">
                 <label htmlFor="event-detail-select" className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-zinc-500">

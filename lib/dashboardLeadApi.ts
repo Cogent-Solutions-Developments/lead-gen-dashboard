@@ -42,6 +42,11 @@ export type LeadExport = {
 
 const BASE = "/api/dashboard/lead-inventory";
 const FILE_NAME = "lead-inventory-report.xlsx";
+const REPEAT_RATE_FORMAT = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 1 });
+
+export function formatLeadRepeatRate(rate: number) {
+  return REPEAT_RATE_FORMAT.format(rate);
+}
 
 export async function getDashboardLeadResults(
   filters: DashboardLeadFilters, offset: number, limit: number, signal: AbortSignal,

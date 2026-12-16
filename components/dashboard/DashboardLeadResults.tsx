@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type Ref } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Download, LoaderCircle, SlidersHorizontal, X } from "lucide-react";
 import {
   downloadDashboardLeadExport,
+  formatLeadRepeatRate,
   getDashboardLeadResults,
   startDashboardLeadExport,
   waitForDashboardLeadExport,
@@ -16,7 +17,6 @@ import {
 
 const PAGE_SIZES = [25, 50, 100];
 const NUMBER = new Intl.NumberFormat();
-const PERCENT = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 1 });
 const TYPES: { value: LeadType; label: string }[] = [
   { value: "both", label: "Both" },
   { value: "unique", label: "Unique" },
@@ -497,7 +497,7 @@ export function DashboardLeadResults({
                   onClick={() => apply({ ...filters, leadType: "unique" })}>{NUMBER.format(summary.uniqueLeads)} unique</button>
                 <button type="button" className={`${BUTTON} aria-pressed:border-blue-600 aria-pressed:text-blue-700`} aria-pressed={filters.leadType === "repeats"}
                   onClick={() => apply({ ...filters, leadType: "repeats" })}>{NUMBER.format(summary.repeatLeads)} {summary.repeatLeads === 1 ? "repeat" : "repeats"}</button>
-                <span className="text-xs text-zinc-600">{PERCENT.format(summary.repeatRate)} repeat rate</span>
+                <span className="text-xs text-zinc-600">{formatLeadRepeatRate(summary.repeatRate)} repeat rate</span>
               </div>
             ) : null}
           </div>
