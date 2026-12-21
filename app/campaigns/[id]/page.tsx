@@ -2,6 +2,7 @@
 
 import { playgroundHref } from "@/lib/playgroundScope";
 import { EmailRecipientStatusDots } from "@/components/leads/EmailRecipientStatusDots";
+import { campaignLeadPhones } from "@/lib/campaignLeadPhones";
 import { campaignLeadEmails, emailTrackingRows, normalizeEmailRecipientDeliveries, type EmailRecipientDelivery } from "@/lib/campaignEmailTracking";
 import { EmailSequenceTemplateEditor } from "@/components/campaigns/EmailSequenceTemplateEditor";
 import { RoundtableSenderSettings } from "@/components/campaigns/RoundtableSenderSettings";
@@ -45,6 +46,7 @@ import {
   RotateCcw,
   Paperclip,
   UploadCloud,
+  Phone,
   PhoneOff,
   Play,
   MessageSquare,
@@ -261,6 +263,7 @@ interface Lead {
   };
   emailDelivery?: EmailDelivery;
   contactEmails?: string[];
+  contactPhones?: string[];
   emailRecipientDeliveries?: EmailRecipientDelivery[];
 
   // ✅ Separate attachments
@@ -282,6 +285,7 @@ function mapCampaignLead(x: any): Lead {
     company: x.company || x.companyName || x.company_name || "",
     email: x.email || "",
     contactEmails: campaignLeadEmails(x.email, x.contactChannels),
+    contactPhones: campaignLeadPhones(x.phone, x.contactChannels),
     emailRecipientDeliveries: normalizeEmailRecipientDeliveries(x.emailRecipientDeliveries),
     phone: x.phone || "",
     linkedinUrl: x.linkedinUrl || "",
@@ -2123,6 +2127,9 @@ function CampaignDetailView({ campaignId, isRoundtable }: { campaignId: string; 
                 outreachStatus: latestOutreachStatus ?? l.outreachStatus,
                 emailDelivery: normalizeEmailDelivery(latest.emailDelivery) ?? l.emailDelivery,
                 contactEmails: latest.contactChannels ? campaignLeadEmails(latest.email ?? l.email, latest.contactChannels) : l.contactEmails,
+                contactPhones: latest.contactChannels
+                  ? campaignLeadPhones(latest.phone ?? l.phone, latest.contactChannels)
+                  : l.contactPhones,
                 emailRecipientDeliveries: Array.isArray(latest.emailRecipientDeliveries)
                   ? normalizeEmailRecipientDeliveries(latest.emailRecipientDeliveries) : l.emailRecipientDeliveries,
                 emailAttachments: Array.isArray(latest.emailAttachments)
@@ -4469,6 +4476,8 @@ function CampaignDetailView({ campaignId, isRoundtable }: { campaignId: string; 
                 const contactEmails = canManageLeadActions && !playground
                   ? item.contactEmails ?? campaignLeadEmails(item.email, null)
                   : campaignLeadEmails(item.email, null);
+                const showContactPhones = canManageLeadActions && !playground;
+                const contactPhones = item.contactPhones ?? campaignLeadPhones(item.phone, null);
                 const companyWebsiteUrl = getExternalWebsiteUrl(item.companyUrl);
                 const linkedinProfileUrl = getLinkedinProfileUrl(item.linkedinUrl);
                 const canSendLinkedin = leadHasLinkedinProfile(item);
@@ -4570,7 +4579,25 @@ function CampaignDetailView({ campaignId, isRoundtable }: { campaignId: string; 
                             ))}
                           </ul>
                         )}
-                        <span className="text-xs text-zinc-400">{item.phone}</span>
+                        {showContactPhones ? (
+                          contactPhones.length > 0 && (
+                            <div className="mt-1 flex items-start gap-1.5 text-xs text-zinc-600">
+                              <Phone className="mt-0.5 h-3.5 w-3.5 shrink-0 text-zinc-500" aria-hidden="true" />
+                              <ul aria-label="Phone numbers" className="min-w-0 space-y-1">
+                                {contactPhones.map((phone, index) => (
+                                  <li key={phone} className="flex flex-wrap items-baseline gap-x-1.5">
+                                    <span className="break-all font-mono tabular-nums">{phone}</span>
+                                    {contactPhones.length > 1 && item.phone && index === 0 && (
+                                      <span className="text-[10px] text-zinc-600">Primary</span>
+                                    )}
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          )
+                        ) : (
+                          <span className="text-xs text-zinc-400">{item.phone}</span>
+                        )}
                         {canManageLeadActions && isLeadReadOnly ? (
                           <span className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-rose-200 bg-rose-50 text-rose-700" role="img" aria-label="Suppressed lead" title="Suppressed lead">
                             <ShieldOff className="h-3.5 w-3.5" aria-hidden="true" />
