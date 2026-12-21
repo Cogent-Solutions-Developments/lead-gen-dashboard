@@ -8,7 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { LeadSheetPanel, LeadSheetFilterButtons, leadSheetToolbarClassName } from "@/components/leads/LeadSheetPresentation";
-import { canSendInboxRecipient, INBOX_STATUS_LABELS, type InboxTestRecipient } from "@/lib/inboxTesting";
+import { EmailRecipientStatusDots } from "@/components/leads/EmailRecipientStatusDots";
+import { emailTrackingRows } from "@/lib/campaignEmailTracking";
+import { canSendInboxRecipient, inboxRecipientEmails, INBOX_STATUS_LABELS, type InboxTestRecipient } from "@/lib/inboxTesting";
 
 type LeadFilter = "new" | "sent" | "failed";
 const PAGE_SIZES = [15, 25, 50, 100];
@@ -42,7 +44,8 @@ function EmailReview({ recipient, onClose }: { recipient: InboxTestRecipient; on
 }
 
 function DeliveryBadge({ recipient }: { recipient: InboxTestRecipient }) {
-  const state = recipient.status;
+  const state = recipient.status === "sent" && recipient.emailRecipientDeliveries?.some(row => ["failed", "skipped"].includes(row.status))
+    ? "partial" : recipient.status;
   const Icon = state === "sent" || state === "ready" ? CheckCircle : state === "failed" ? XCircle : state === "cancelled" ? Ban : state === "sending" || state === "locked" ? Loader2 : Clock;
   const tone = state === "sent" || state === "ready"
     ? "bg-sidebar-primary/10 text-emerald-900 border-sidebar-primary/20 dark:border-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300"
@@ -90,7 +93,7 @@ export function InboxTestLeadSheet({ recipients, selected, onSelectionChange, on
     const inTab = leadFilter === "new" ? row.status !== "sent" && row.status !== "failed" : row.status === leadFilter;
     return inTab && (!deliveryStatus || row.status === deliveryStatus)
       && row.designation.toLowerCase().includes(jobTitle.trim().toLowerCase())
-      && `${row.name} ${row.email} ${row.designation} Inbox Testing Company`.toLowerCase().includes(search.trim().toLowerCase());
+      && `${row.name} ${inboxRecipientEmails(row).join(" ")} ${row.designation} Inbox Testing Company`.toLowerCase().includes(search.trim().toLowerCase());
   }), [recipients, leadFilter, deliveryStatus, jobTitle, search]);
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, totalPages);
@@ -106,12 +109,12 @@ export function InboxTestLeadSheet({ recipients, selected, onSelectionChange, on
   };
   const exportCsv = () => {
     const cell = (value: string) => `"${(/^[=+@-]/.test(value) ? "'" + value : value).replaceAll('"', '""')}"`;
-    const data = [["Name", "Designation", "Email", "Subject", "Status"], ...filtered.map(row => [row.name, row.designation, row.email, row.subject, INBOX_STATUS_LABELS[row.status] || row.status])];
+    const data = [["Name", "Designation", "Email", "Subject", "Status"], ...filtered.map(row => [row.name, row.designation, inboxRecipientEmails(row).join(", "), row.subject, INBOX_STATUS_LABELS[row.status] || row.status])];
     const url = URL.createObjectURL(new Blob(["\uFEFF" + data.map(row => row.map(cell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8;" }));
     const anchor = document.createElement("a"); anchor.href = url; anchor.download = `inbox-test-${testId}.csv`; anchor.click(); URL.revokeObjectURL(url);
   };
   const copyLead = async (recipient: InboxTestRecipient) => {
-    try { await navigator.clipboard.writeText(`${recipient.name}\n${recipient.designation}\n${recipient.email}`); toast.success("Lead details copied"); }
+    try { await navigator.clipboard.writeText(`${recipient.name}\n${recipient.designation}\n${inboxRecipientEmails(recipient).join("\n")}`); toast.success("Lead details copied"); }
     catch { toast.error("Could not copy lead details"); }
   };
 
@@ -150,11 +153,11 @@ export function InboxTestLeadSheet({ recipients, selected, onSelectionChange, on
             {bulkSelect && <td className="px-3 py-3.5 text-center align-top"><input type="checkbox" aria-label={`Select ${row.email}`} checked={selected.has(row.id)} disabled={busy || !canSendInboxRecipient(row)} onChange={event => { const next = new Set(selected); if (event.target.checked) next.add(row.id); else next.delete(row.id); onSelectionChange(next); }} className="mt-0.5 h-3.5 w-3.5 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900" /></td>}
             <td className="px-4 py-3.5 align-top"><span className="inline-flex h-7 min-w-7 items-center justify-center rounded-md border border-zinc-200 bg-white/80 px-2 text-xs font-semibold text-zinc-500 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]">{(currentPage - 1) * pageSize + index + 1}</span></td>
             <td className="px-4 py-3.5"><div className="flex flex-col"><span className="font-semibold text-zinc-900">{row.name}</span><span className="text-xs text-zinc-500">{row.designation}</span><span className="mt-0.5 text-xs text-zinc-400">Inbox Testing Company</span></div></td>
-            <td className="px-4 py-3.5"><span className="font-mono text-xs text-zinc-600">{row.email}</span></td>
+            <td className="px-4 py-3.5"><ul className="space-y-1 font-mono text-xs text-zinc-600">{inboxRecipientEmails(row).map(email => <li key={email} className="break-all">{email}</li>)}</ul></td>
             <td className="px-4 py-3.5 align-top"><div className="inline-flex overflow-hidden rounded-lg border border-zinc-200 bg-white shadow-[0_6px_14px_-12px_rgba(2,10,27,0.45)] dark:border-zinc-600 dark:bg-zinc-800"><Button variant="outline" size="sm" className="h-7 rounded-none border-0 px-2.5 text-[11px] font-semibold text-zinc-600 shadow-none" onClick={() => setReviewId(row.id)} title="Review email content"><Eye className="mr-1.5 h-3 w-3" />Review</Button></div></td>
             <td className="max-w-xs px-4 py-3.5 align-top"><div className="flex flex-col gap-1"><DeliveryBadge recipient={row} /><span className="pl-1 text-[10px] leading-4 text-zinc-500">{row.dueAt && ["queued", "retry"].includes(row.status) ? `Next attempt: ${new Date(row.dueAt).toLocaleString()}` : row.status === "ready" ? "Review: approved" : row.status === "sent" ? "Confirmed by callback" : row.status === "delivered_to_make" ? "Waiting for delivery callback" : ""}</span>{(sendErrors[row.id] || row.error) && <p role="alert" className="text-[10px] leading-4 text-red-700">{sendErrors[row.id] || row.error}</p>}</div></td>
-            <td className="px-4 py-3.5"><div className="flex items-center justify-center gap-2" title="Sent status"><span role="img" className={`inline-block h-3 w-3 rounded-full ${row.status === "sent" ? "bg-blue-500" : "bg-zinc-300"}`} aria-label={row.status === "sent" ? "Email sent" : "Email not sent"} title={row.status === "sent" ? "Email sent" : "Email not sent"} /></div></td>
-            <td className="px-4 py-3.5 text-right"><div className="flex min-w-[140px] justify-end gap-2"><Button variant="ghost" size="icon" className="h-8 w-8 rounded-md border border-zinc-300/80 bg-white/82 text-zinc-500 hover:bg-white hover:text-zinc-900" onClick={() => void copyLead(row)} aria-label={`Copy details for ${row.email}`} title="Copy lead details"><Copy className="h-3.5 w-3.5" /></Button><Button variant="ghost" size="icon" className="h-8 w-8 rounded-md border border-zinc-300/80 bg-white/82 text-zinc-500 hover:bg-white hover:text-zinc-900 disabled:opacity-45" onClick={() => onSend([row.id])} disabled={busy || !activeWebhook || !canSendInboxRecipient(row)} aria-label={`Send test to ${row.email}`} title={row.status === "failed" ? "Retry email" : "Send email"}><Mail className="h-3.5 w-3.5" /></Button></div></td>
+            <td className="px-4 py-3.5"><div className="flex justify-center"><EmailRecipientStatusDots rows={emailTrackingRows(inboxRecipientEmails(row), row.emailRecipientDeliveries ?? [], row.email, row.status)} /></div></td>
+            <td className="px-4 py-3.5 text-right"><div className="flex min-w-[140px] justify-end gap-2"><Button variant="ghost" size="icon" className="h-8 w-8 rounded-md border border-zinc-300/80 bg-white/82 text-zinc-500 hover:bg-white hover:text-zinc-900" onClick={() => void copyLead(row)} aria-label={`Copy details for ${row.email}`} title="Copy lead details"><Copy className="h-3.5 w-3.5" /></Button><Button variant="ghost" size="icon" className="h-8 w-8 rounded-md border border-zinc-300/80 bg-white/82 text-zinc-500 hover:bg-white hover:text-zinc-900 disabled:opacity-45" onClick={() => onSend([row.id])} disabled={busy || !activeWebhook || !canSendInboxRecipient(row)} aria-label={`Send test to ${row.email}`} title={row.status === "failed" || row.emailRecipientDeliveries?.some(item => item.retryable) ? "Retry email" : "Send email"}><Mail className="h-3.5 w-3.5" /></Button></div></td>
           </tr>)}
         </tbody>
       </table>

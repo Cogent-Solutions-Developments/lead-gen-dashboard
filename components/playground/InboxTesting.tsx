@@ -10,7 +10,7 @@ import { DeleteInboxTestDialog } from "@/components/playground/DeleteInboxTestDi
 import { InboxTestLeadSheet } from "@/components/playground/InboxTestLeadSheet";
 import {
   createInboxTest, deleteInboxTest, getInboxTest, getInboxTestingOverview, INBOX_TEMPLATE, sendInboxTest,
-  type InboxRecipientInput, type InboxTest, type InboxTestOverview,
+  type InboxTest, type InboxTestOverview,
 } from "@/lib/inboxTesting";
 
 const emptyRecipient = () => ({ id: crypto.randomUUID(), email: "", name: "", designation: "" });
@@ -85,13 +85,16 @@ export function InboxTesting() {
     return () => window.clearInterval(timer);
   }, [testId, pending, sending, saving, deleting, loadingTest, showForm, refreshTest]);
 
-  const updateRecipient = (id: string, field: keyof InboxRecipientInput, value: string) => {
+  const updateRecipient = (id: string, field: "email" | "name" | "designation", value: string) => {
     setRecipients(rows => rows.map(row => row.id === id ? { ...row, [field]: value } : row));
   };
   const handleCreate = async (event: FormEvent) => {
     event.preventDefault();
     if (saving) return;
-    const payload = { webhookId, subject: subject.trim(), body: body.trim(), recipients: recipients.map(({ email, name, designation }) => ({ email: email.trim(), name: name.trim(), designation: designation.trim() })) };
+    const payload = { webhookId, subject: subject.trim(), body: body.trim(), recipients: recipients.map(({ email, name, designation }) => {
+      const [primary, ...additionalEmails] = email.split(",").map(address => address.trim());
+      return { email: primary, name: name.trim(), designation: designation.trim(), additionalEmails };
+    }) };
     const fingerprint = JSON.stringify(payload);
     if (createRequest.current?.fingerprint !== fingerprint) createRequest.current = { fingerprint, key: crypto.randomUUID() };
     setSaving(true);
@@ -177,12 +180,12 @@ export function InboxTesting() {
         {!overview.webhooks.length && <p className="text-sm text-zinc-500">Add a mail webhook before creating an inbox test.</p>}
         <label className="block space-y-2 text-sm font-medium text-zinc-700">Subject<Input value={subject} onChange={event => setSubject(event.target.value)} required /></label>
         <label className="block space-y-2 text-sm font-medium text-zinc-700">Email template<textarea className="min-h-40 w-full resize-y rounded-lg border border-zinc-300 p-3 text-sm font-normal leading-6 text-zinc-900 focus-visible:outline-2 focus-visible:outline-blue-600" value={body} onChange={event => setBody(event.target.value)} required /></label>
-        <p className="text-xs leading-5 text-zinc-500">Fields: {"{{first_name}}, {{full_name}}, {{email}}, {{designation}}, {{company}}"}. Missing names, designations and company details use test data.</p>
-        <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold text-zinc-900">Test recipients</h2><Button type="button" variant="outline" onClick={() => setRecipients(rows => [...rows, emptyRecipient()])}><Plus className="h-4 w-4" />Add email</Button></div>
-        <div className="relative overflow-x-auto"><table className="w-full min-w-[38rem] text-left text-sm"><caption className="sr-only">Email addresses to include in this inbox test</caption>
-          <thead className="text-xs text-zinc-500"><tr><th scope="col" className="pb-2 pr-3">Email</th><th scope="col" className="pb-2 pr-3">Name (optional)</th><th scope="col" className="pb-2 pr-3">Designation (optional)</th><th scope="col"><span className="sr-only">Remove</span></th></tr></thead>
+        <p className="text-xs leading-5 text-zinc-500">Fields: {"{{first_name}}, {{full_name}}, {{email}}, {{designation}}, {{company}}"}. The {"{{email}}"} field uses the first address for the lead. Missing names, designations and company details use test data.</p>
+        <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold text-zinc-900">Test recipients</h2><Button type="button" variant="outline" onClick={() => setRecipients(rows => [...rows, emptyRecipient()])}><Plus className="h-4 w-4" />Add lead</Button></div>
+        <div className="relative overflow-x-auto"><table className="w-full min-w-[38rem] text-left text-sm"><caption className="sr-only">Leads and their inbox test addresses</caption>
+          <thead className="text-xs text-zinc-500"><tr><th scope="col" className="pb-2 pr-3">Emails (comma-separated)</th><th scope="col" className="pb-2 pr-3">Name (optional)</th><th scope="col" className="pb-2 pr-3">Designation (optional)</th><th scope="col"><span className="sr-only">Remove</span></th></tr></thead>
           <tbody>{recipients.map((row, index) => <tr key={row.id}>
-            <td className="py-1 pr-3"><Input aria-label={`Test email ${index + 1}`} type="email" value={row.email} onChange={event => updateRecipient(row.id, "email", event.target.value)} required /></td>
+            <td className="py-1 pr-3"><Input aria-label={`Test emails for lead ${index + 1}`} type="email" multiple value={row.email} onChange={event => updateRecipient(row.id, "email", event.target.value)} required /></td>
             <td className="py-1 pr-3"><Input aria-label={`Test name ${index + 1}`} value={row.name} onChange={event => updateRecipient(row.id, "name", event.target.value)} maxLength={255} /></td>
             <td className="py-1 pr-3"><Input aria-label={`Test designation ${index + 1}`} value={row.designation} onChange={event => updateRecipient(row.id, "designation", event.target.value)} maxLength={255} /></td>
             <td><Button type="button" variant="ghost" aria-label={`Remove test recipient ${index + 1}`} disabled={recipients.length === 1} onClick={() => setRecipients(rows => rows.filter(item => item.id !== row.id))}><Trash2 className="h-4 w-4" /></Button></td>

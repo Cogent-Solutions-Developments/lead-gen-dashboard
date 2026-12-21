@@ -1,10 +1,13 @@
+import type { EmailRecipientDelivery } from "@/lib/campaignEmailTracking";
 import { apiClient } from "@/lib/apiClient";
 import type { DepartmentMailWebhook } from "@/lib/api";
 
-export type InboxRecipientInput = { email: string; name: string; designation: string };
+export type InboxRecipientInput = { email: string; name: string; designation: string; additionalEmails?: string[] };
 export type InboxTestRecipient = InboxRecipientInput & {
   id: string; subject: string; body: string; status: string; error: string | null;
   dueAt: string | null; updatedAt: string | null;
+  emailAddresses?: string[];
+  emailRecipientDeliveries?: (EmailRecipientDelivery & { retryable?: boolean })[];
 };
 export type InboxTest = {
   id: string; subject: string; body: string; createdAt: string;
@@ -21,9 +24,19 @@ export const INBOX_TEMPLATE = {
 } as const;
 export const INBOX_STATUS_LABELS: Record<string, string> = {
   ready: "Ready", queued: "Queued", retry: "Retrying", locked: "Processing", sending: "Sending",
-  delivered_to_make: "Awaiting confirmation", sent: "Sent", failed: "Failed", cancelled: "Cancelled",
+  delivered_to_make: "Awaiting confirmation", sent: "Sent", partial: "Partially sent", failed: "Failed", cancelled: "Cancelled",
 };
-export const canSendInboxRecipient = (recipient: { status: string }) => ["ready", "failed", "cancelled"].includes(recipient.status);
+export function inboxRecipientEmails(recipient: InboxTestRecipient): string[] {
+  return recipient.emailAddresses?.length ? recipient.emailAddresses : [recipient.email];
+}
+
+export function canSendInboxRecipient(recipient: InboxTestRecipient): boolean {
+  if (recipient.emailRecipientDeliveries?.length) {
+    return ["sent", "failed"].includes(recipient.status)
+      && recipient.emailRecipientDeliveries.some(row => row.retryable);
+  }
+  return ["ready", "failed", "cancelled"].includes(recipient.status);
+}
 
 export async function getInboxTestingOverview(signal?: AbortSignal, offset = 0) {
   return (await apiClient.get<InboxTestOverview>("/api/admin/playground/inbox-testing", { signal, params: { offset } })).data;

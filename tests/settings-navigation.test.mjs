@@ -172,3 +172,9 @@ test("Outreach Configuration no longer includes the Playground tab", () => {
   assert.match(markup, /Credentials/);
   assert.doesNotMatch(markup, /section=playground|>Playground</);
 });
+
+test("campaign email batching has no separate settings tab", () => {
+  const browser = settingsBrowser("/settings?section=outreach");
+  assert.doesNotMatch(browser.render(), /section=campaign-email/);
+  assert.equal(parseSettingsSection("campaign-email"), null);
+});

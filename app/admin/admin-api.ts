@@ -545,3 +545,35 @@ export async function revokeAdminClientCredential(id: string) {
   );
   return { ...data, credential: normalizeAdminClientCredential(data.credential) };
 }
+
+export type CampaignEmailRecipient = {
+  id: string;
+  queueId: string;
+  campaignId: string;
+  leadId: string;
+  leadName: string;
+  email: string;
+  stage: number | null;
+  status: string;
+  attempts: number;
+  retryable: boolean;
+  updatedAt: string;
+};
+
+const campaignEmailRecipientsPath = "/api/admin/settings/outreach/campaign-email-recipients";
+
+export function listCampaignEmailRecipients(campaignId: string, offset: number, limit: number, signal: AbortSignal) {
+  const query = new URLSearchParams({ offset: String(offset), limit: String(limit) });
+  if (campaignId) query.set("campaign_id", campaignId);
+  return adminAuthRequest<{ recipients: CampaignEmailRecipient[]; hasMore: boolean }>(
+    campaignEmailRecipientsPath + "?" + query.toString(),
+    { signal },
+  );
+}
+
+export function retryCampaignEmailRecipient(queueId: string, deliveryId: string) {
+  return adminAuthRequest<{ queued: boolean }>(
+    campaignEmailRecipientsPath + "/" + encodeURIComponent(queueId) + "/" + encodeURIComponent(deliveryId) + "/retry",
+    { method: "POST" },
+  );
+}
