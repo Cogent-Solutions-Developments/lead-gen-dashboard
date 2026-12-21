@@ -1,6 +1,8 @@
 "use client";
 
 import { playgroundHref } from "@/lib/playgroundScope";
+import { EmailRecipientStatusDots } from "@/components/leads/EmailRecipientStatusDots";
+import { campaignLeadEmails, emailTrackingRows, normalizeEmailRecipientDeliveries, type EmailRecipientDelivery } from "@/lib/campaignEmailTracking";
 import { EmailSequenceTemplateEditor } from "@/components/campaigns/EmailSequenceTemplateEditor";
 import { RoundtableSenderSettings } from "@/components/campaigns/RoundtableSenderSettings";
 import { CampaignLineagePanel } from "@/components/campaigns/CampaignLineagePanel";
@@ -258,6 +260,8 @@ interface Lead {
     whatsapp: OutreachState;
   };
   emailDelivery?: EmailDelivery;
+  contactEmails?: string[];
+  emailRecipientDeliveries?: EmailRecipientDelivery[];
 
   // ✅ Separate attachments
   emailAttachments?: Attachment[];
@@ -277,6 +281,8 @@ function mapCampaignLead(x: any): Lead {
     title: x.title || "",
     company: x.company || x.companyName || x.company_name || "",
     email: x.email || "",
+    contactEmails: campaignLeadEmails(x.email, x.contactChannels),
+    emailRecipientDeliveries: normalizeEmailRecipientDeliveries(x.emailRecipientDeliveries),
     phone: x.phone || "",
     linkedinUrl: x.linkedinUrl || "",
     companyUrl: x.companyUrl || x.company_url || "",
@@ -1105,6 +1111,27 @@ const OutreachStatusIcons = ({ status }: { status: Required<NonNullable<Lead["ou
     </div>
   );
 };
+
+function RecipientOutreachStatus({ lead }: { lead: Lead }) {
+  const status = buildOutreachStatus(lead);
+  const contacts = lead.contactEmails ?? campaignLeadEmails(lead.email, null);
+  const rows = emailTrackingRows(
+    contacts, lead.emailRecipientDeliveries ?? [], lead.email,
+    lead.emailDelivery?.initialSentAt ? "sent" : status.email,
+  );
+  if (!rows.length) return <OutreachStatusIcons status={status} />;
+
+  return (
+    <div className="flex items-start justify-center gap-2" title="Sent status">
+      <span
+        className={`inline-block h-3 w-3 rounded-full ${status.whatsapp === "sent" ? "bg-emerald-500" : "bg-zinc-300"}`}
+        title={status.whatsapp === "sent" ? "WhatsApp sent" : "WhatsApp not sent"}
+        aria-label={status.whatsapp === "sent" ? "WhatsApp sent" : "WhatsApp not sent"}
+      />
+      <EmailRecipientStatusDots rows={rows} />
+    </div>
+  );
+}
 
 // -----------------------------
 // Attachments helpers
@@ -2095,6 +2122,9 @@ function CampaignDetailView({ campaignId, isRoundtable }: { campaignId: string; 
                     : deriveGenerationFailure(latest.draftStatus ?? l.draftStatus, asRecord(latest.draftMeta) ?? l.draftMeta ?? null),
                 outreachStatus: latestOutreachStatus ?? l.outreachStatus,
                 emailDelivery: normalizeEmailDelivery(latest.emailDelivery) ?? l.emailDelivery,
+                contactEmails: latest.contactChannels ? campaignLeadEmails(latest.email ?? l.email, latest.contactChannels) : l.contactEmails,
+                emailRecipientDeliveries: Array.isArray(latest.emailRecipientDeliveries)
+                  ? normalizeEmailRecipientDeliveries(latest.emailRecipientDeliveries) : l.emailRecipientDeliveries,
                 emailAttachments: Array.isArray(latest.emailAttachments)
                   ? normalizeAttachments(latest.emailAttachments)
                   : l.emailAttachments,
@@ -4436,6 +4466,9 @@ function CampaignDetailView({ campaignId, isRoundtable }: { campaignId: string; 
                 const isOptedOut = Boolean(optOutEntry);
                 const isLeadReadOnly = isLeadMarketingOptedOut(item);
                 const canSendEmail = leadSupportsEmailAction(item);
+                const contactEmails = canManageLeadActions && !playground
+                  ? item.contactEmails ?? campaignLeadEmails(item.email, null)
+                  : campaignLeadEmails(item.email, null);
                 const companyWebsiteUrl = getExternalWebsiteUrl(item.companyUrl);
                 const linkedinProfileUrl = getLinkedinProfileUrl(item.linkedinUrl);
                 const canSendLinkedin = leadHasLinkedinProfile(item);
@@ -4527,7 +4560,16 @@ function CampaignDetailView({ campaignId, isRoundtable }: { campaignId: string; 
 
                     <td className="px-4 py-3.5">
                       <div className="flex flex-col gap-1">
-                        <span className="font-mono text-xs text-zinc-600">{item.email}</span>
+                        {contactEmails.length > 0 && (
+                          <ul className="space-y-1">
+                            {contactEmails.map((email, index) => (
+                              <li key={email} className="flex gap-1.5 text-xs text-zinc-600">
+                                {contactEmails.length > 1 && <span className="shrink-0 text-zinc-500">{index + 1}.</span>}
+                                <span className="break-all font-mono">{email}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
                         <span className="text-xs text-zinc-400">{item.phone}</span>
                         {canManageLeadActions && isLeadReadOnly ? (
                           <span className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-rose-200 bg-rose-50 text-rose-700" role="img" aria-label="Suppressed lead" title="Suppressed lead">
@@ -4632,7 +4674,7 @@ function CampaignDetailView({ campaignId, isRoundtable }: { campaignId: string; 
                         </td>
 
                         <td className="px-4 py-3.5">
-                          <OutreachStatusIcons status={buildOutreachStatus(item)} />
+                          {playground ? <OutreachStatusIcons status={buildOutreachStatus(item)} /> : <RecipientOutreachStatus lead={item} />}
                         </td>
 
                         <td className="px-4 py-3.5 text-right">
