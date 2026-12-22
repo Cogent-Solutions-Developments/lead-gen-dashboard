@@ -1,22 +1,4 @@
-import type { emailTrackingRows } from "@/lib/campaignEmailTracking";
-
-const recipientStatusLabels: Record<string, [string, string]> = {
-  pending: ["Pending", "bg-zinc-300"],
-  queued: ["Queued", "bg-amber-400"],
-  locked: ["Queued", "bg-amber-400"],
-  submitting: ["Sending", "bg-amber-400"],
-  sending: ["Sending", "bg-amber-400"],
-  awaiting_callback: ["Awaiting confirmation", "bg-amber-400"],
-  delivered_to_make: ["Awaiting confirmation", "bg-amber-400"],
-  uncertain: ["Needs reconciliation", "bg-amber-500"],
-  retry: ["Retry scheduled", "bg-amber-400"],
-  sent: ["Sent", "bg-blue-500"],
-  failed: ["Failed", "bg-rose-500"],
-  skipped: ["Skipped", "bg-zinc-400"],
-  suppressed: ["Suppressed", "bg-zinc-400"],
-  cancelled: ["Cancelled", "bg-zinc-400"],
-  ready: ["Ready", "bg-zinc-300"],
-};
+import { recipientStatusLabels, type emailTrackingRows } from "@/lib/campaignEmailTracking";
 
 export function EmailRecipientStatusDots({ rows }: { rows: ReturnType<typeof emailTrackingRows> }) {
   return (
