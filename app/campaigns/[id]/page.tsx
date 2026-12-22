@@ -1,8 +1,13 @@
 "use client";
 
 import { playgroundHref } from "@/lib/playgroundScope";
-import { EmailRecipientStatusDots } from "@/components/leads/EmailRecipientStatusDots";
+import {
+  CampaignLeadContactDialog,
+  CampaignLeadContactSummary,
+  CampaignLeadSentSummary,
+} from "@/components/leads/CampaignLeadContactDetails";
 import { campaignLeadPhones } from "@/lib/campaignLeadPhones";
+import { formatCampaignLeadClipboard } from "@/lib/campaignLeadClipboard";
 import { campaignLeadEmails, emailTrackingRows, normalizeEmailRecipientDeliveries, type EmailRecipientDelivery } from "@/lib/campaignEmailTracking";
 import { EmailSequenceTemplateEditor } from "@/components/campaigns/EmailSequenceTemplateEditor";
 import { RoundtableSenderSettings } from "@/components/campaigns/RoundtableSenderSettings";
@@ -46,7 +51,6 @@ import {
   RotateCcw,
   Paperclip,
   UploadCloud,
-  Phone,
   PhoneOff,
   Play,
   MessageSquare,
@@ -1116,24 +1120,12 @@ const OutreachStatusIcons = ({ status }: { status: Required<NonNullable<Lead["ou
   );
 };
 
-function RecipientOutreachStatus({ lead }: { lead: Lead }) {
-  const status = buildOutreachStatus(lead);
-  const contacts = lead.contactEmails ?? campaignLeadEmails(lead.email, null);
-  const rows = emailTrackingRows(
-    contacts, lead.emailRecipientDeliveries ?? [], lead.email,
-    lead.emailDelivery?.initialSentAt ? "sent" : status.email,
-  );
-  if (!rows.length) return <OutreachStatusIcons status={status} />;
-
-  return (
-    <div className="flex items-start justify-center gap-2" title="Sent status">
-      <span
-        className={`inline-block h-3 w-3 rounded-full ${status.whatsapp === "sent" ? "bg-emerald-500" : "bg-zinc-300"}`}
-        title={status.whatsapp === "sent" ? "WhatsApp sent" : "WhatsApp not sent"}
-        aria-label={status.whatsapp === "sent" ? "WhatsApp sent" : "WhatsApp not sent"}
-      />
-      <EmailRecipientStatusDots rows={rows} />
-    </div>
+function leadEmailTrackingRows(lead: Lead) {
+  return emailTrackingRows(
+    lead.contactEmails ?? campaignLeadEmails(lead.email, null),
+    lead.emailRecipientDeliveries ?? [],
+    lead.email,
+    lead.emailDelivery?.initialSentAt ? "sent" : buildOutreachStatus(lead).email,
   );
 }
 
@@ -1242,29 +1234,20 @@ async function writeToClipboard(text: string) {
     area.value = text;
     area.style.position = "fixed";
     area.style.left = "-9999px";
-    document.body.appendChild(area);
-    area.focus();
-    area.select();
-    document.execCommand("copy");
-    document.body.removeChild(area);
+    const previousFocus = document.activeElement;
+    (previousFocus?.closest("dialog[open]") ?? document.body).appendChild(area);
+    try {
+      area.focus();
+      area.select();
+      if (!document.execCommand("copy")) throw new Error("Clipboard unavailable");
+    } finally {
+      area.remove();
+      if (previousFocus instanceof HTMLElement) previousFocus.focus();
+    }
     return;
   }
 
   throw new Error("Clipboard unavailable");
-}
-
-function buildLeadClipboardText(lead: Lead) {
-  const rows = [
-    `Name: ${lead.employeeName || "-"}`,
-    `Title: ${lead.title || "-"}`,
-    `Company: ${lead.company || "-"}`,
-    `Email: ${lead.email || "-"}`,
-    `Phone: ${lead.phone || "-"}`,
-    `LinkedIn: ${lead.linkedinUrl || "-"}`,
-    `Company URL: ${lead.companyUrl || "-"}`,
-  ].filter(Boolean);
-
-  return rows.join("\n");
 }
 
 function formatImportSummaryToast(summary: CampaignImportSummary) {
@@ -1436,6 +1419,8 @@ function CampaignDetailView({ campaignId, isRoundtable }: { campaignId: string; 
   const [isHeyreachCampaignSaving, setIsHeyreachCampaignSaving] = useState(false);
   const [activeChannelSetup, setActiveChannelSetup] = useState<"linkedin" | "email" | "followups">(playground ? "email" : "linkedin");
   const [leads, setLeads] = useState<Lead[]>([]);
+  const [contactDetailsLeadId, setContactDetailsLeadId] = useState<string | null>(null);
+  const contactDetailsLead = contactDetailsLeadId ? leads.find((lead) => lead.id === contactDetailsLeadId) : undefined;
   const [loading, setLoading] = useState(true);
   const [leadFilter, setLeadFilter] = useState<LeadFilterKey>("new");
   const [tableSearch, setTableSearch] = useState("");
@@ -3436,13 +3421,19 @@ function CampaignDetailView({ campaignId, isRoundtable }: { campaignId: string; 
     }
   };
 
-  const handleCopyLeadDetails = async (lead: Lead) => {
+  const copyLeadText = async (text: string, successMessage: string) => {
     try {
-      await writeToClipboard(buildLeadClipboardText(lead));
-      toast.success("Lead details copied");
+      await writeToClipboard(text);
+      toast.success(successMessage);
     } catch (error: any) {
       toast.error("Copy failed", { description: error?.message || "Could not copy details." });
     }
+  };
+
+  const handleCopyLeadDetails = (lead: Lead) => {
+    const emails = lead.contactEmails ?? campaignLeadEmails(lead.email, null);
+    const phones = lead.contactPhones ?? campaignLeadPhones(lead.phone, null);
+    return copyLeadText(formatCampaignLeadClipboard(lead, emails, phones), "Lead details copied");
   };
 
   const buildExportFilenameBase = () => {
@@ -4473,13 +4464,26 @@ function CampaignDetailView({ campaignId, isRoundtable }: { campaignId: string; 
                 const isOptedOut = Boolean(optOutEntry);
                 const isLeadReadOnly = isLeadMarketingOptedOut(item);
                 const canSendEmail = leadSupportsEmailAction(item);
-                const contactEmails = canManageLeadActions && !playground
-                  ? item.contactEmails ?? campaignLeadEmails(item.email, null)
-                  : campaignLeadEmails(item.email, null);
-                const showContactPhones = canManageLeadActions && !playground;
+                const showContactDetails = canManageLeadActions && !playground;
+                const contactEmails = item.contactEmails ?? campaignLeadEmails(item.email, null);
                 const contactPhones = item.contactPhones ?? campaignLeadPhones(item.phone, null);
+                const openContactDetails = () => setContactDetailsLeadId(item.id);
                 const companyWebsiteUrl = getExternalWebsiteUrl(item.companyUrl);
                 const linkedinProfileUrl = getLinkedinProfileUrl(item.linkedinUrl);
+                const contactLinks = (linkedinProfileUrl || companyWebsiteUrl) && (
+                  <div className="inline-flex shrink-0 items-center gap-2">
+                    {linkedinProfileUrl ? (
+                      <a href={linkedinProfileUrl} target="_blank" rel="noopener noreferrer" aria-label={`Open ${item.employeeName}'s LinkedIn profile`} title="Open LinkedIn profile" className="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100">
+                        <LinkedInIcon className="h-3.5 w-3.5" />
+                      </a>
+                    ) : null}
+                    {companyWebsiteUrl ? (
+                      <a href={companyWebsiteUrl} target="_blank" rel="noopener noreferrer" aria-label={`Open ${item.company || "company"} website`} title="Open company website" className="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100">
+                        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                      </a>
+                    ) : null}
+                  </div>
+                );
                 const canSendLinkedin = leadHasLinkedinProfile(item);
                 const canSendWhatsapp = leadSupportsWhatsappAction(item);
                 const showEmailAction = canSendEmail;
@@ -4525,7 +4529,7 @@ function CampaignDetailView({ campaignId, isRoundtable }: { campaignId: string; 
                 return (
                   <tr
                     key={item.id}
-                    className={`group transition-colors ${
+                    className={`group transition-colors ${showContactDetails ? "[&>td]:align-middle" : ""} ${
                       canManageLeadActions && isLeadReadOnly ? "bg-rose-50/35 hover:bg-rose-50/50" : "hover:bg-white/46"
                     }`}
                   >
@@ -4569,34 +4573,18 @@ function CampaignDetailView({ campaignId, isRoundtable }: { campaignId: string; 
 
                     <td className="px-4 py-3.5">
                       <div className="flex flex-col gap-1">
-                        {contactEmails.length > 0 && (
-                          <ul className="space-y-1">
-                            {contactEmails.map((email, index) => (
-                              <li key={email} className="flex gap-1.5 text-xs text-zinc-600">
-                                {contactEmails.length > 1 && <span className="shrink-0 text-zinc-500">{index + 1}.</span>}
-                                <span className="break-all font-mono">{email}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                        {showContactPhones ? (
-                          contactPhones.length > 0 && (
-                            <div className="mt-1 flex items-start gap-1.5 text-xs text-zinc-600">
-                              <Phone className="mt-0.5 h-3.5 w-3.5 shrink-0 text-zinc-500" aria-hidden="true" />
-                              <ul aria-label="Phone numbers" className="min-w-0 space-y-1">
-                                {contactPhones.map((phone, index) => (
-                                  <li key={phone} className="flex flex-wrap items-baseline gap-x-1.5">
-                                    <span className="break-all font-mono tabular-nums">{phone}</span>
-                                    {contactPhones.length > 1 && item.phone && index === 0 && (
-                                      <span className="text-[10px] text-zinc-600">Primary</span>
-                                    )}
-                                  </li>
-                                ))}
-                              </ul>
-                            </div>
-                          )
+                        {showContactDetails ? (
+                          <CampaignLeadContactSummary
+                            emails={contactEmails}
+                            phones={contactPhones}
+                            links={contactLinks}
+                            onOpen={openContactDetails}
+                          />
                         ) : (
-                          <span className="text-xs text-zinc-400">{item.phone}</span>
+                          <>
+                            {item.email && <span className="break-all font-mono text-xs text-zinc-600">{item.email}</span>}
+                            <span className="text-xs text-zinc-400">{item.phone}</span>
+                          </>
                         )}
                         {canManageLeadActions && isLeadReadOnly ? (
                           <span className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-rose-200 bg-rose-50 text-rose-700" role="img" aria-label="Suppressed lead" title="Suppressed lead">
@@ -4612,18 +4600,7 @@ function CampaignDetailView({ campaignId, isRoundtable }: { campaignId: string; 
                             {suppressionEmail ? <p>Email: {suppressionEmail}</p> : null}
                           </div>
                         ) : null}
-                        <div className="mt-1 flex gap-3">
-                          {linkedinProfileUrl ? (
-                            <a href={linkedinProfileUrl} target="_blank" rel="noopener noreferrer" aria-label={`Open ${item.employeeName}'s LinkedIn profile`} title="Open LinkedIn profile" className="text-zinc-400 transition-colors hover:text-zinc-900">
-                              <LinkedInIcon className="h-3.5 w-3.5" />
-                            </a>
-                          ) : null}
-                          {companyWebsiteUrl ? (
-                            <a href={companyWebsiteUrl} target="_blank" rel="noopener noreferrer" aria-label={`Open ${item.company || "company"} website`} title="Open company website" className="text-zinc-400 transition-colors hover:text-zinc-900">
-                              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                            </a>
-                          ) : null}
-                        </div>
+                        {!showContactDetails && contactLinks}
                       </div>
                     </td>
 
@@ -4668,8 +4645,8 @@ function CampaignDetailView({ campaignId, isRoundtable }: { campaignId: string; 
                         </td>
 
                         <td className="px-4 py-3.5 align-top">
-                          <div className="flex flex-col gap-1">
-                            <div className="flex flex-wrap items-center gap-1.5">
+                          <div className={showContactDetails ? "grid grid-rows-[1fr_auto_1fr] gap-y-0.5" : "flex flex-col gap-1"}>
+                            <div className="row-start-2 flex flex-wrap items-center gap-1.5">
                               {mailStatus && MailStatusIcon ? (
                                 <Badge className={`w-fit gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-semibold normal-case tracking-normal shadow-sm ${mailStatus.bg}`}>
                                   <MailStatusIcon className={`h-3.5 w-3.5 shrink-0 ${mailStatus.label === "Email sending" ? "animate-spin" : ""}`} />
@@ -4693,15 +4670,22 @@ function CampaignDetailView({ campaignId, isRoundtable }: { campaignId: string; 
                               ) : null}
                             </div>
                             {mailStatus ? (
-                              <span className="pl-1 text-[10px] leading-4 tabular-nums text-zinc-500 dark:text-zinc-300">{mailStatus.subtitle}</span>
+                              <span className="row-start-3 pl-1 text-[10px] leading-4 tabular-nums text-zinc-500 dark:text-zinc-300">{mailStatus.subtitle}</span>
                             ) : item.reviewStatus ? (
-                              <span className="pl-1 text-[10px] leading-4 text-zinc-500 dark:text-zinc-300">Review: {item.reviewStatus}</span>
+                              <span className="row-start-3 pl-1 text-[10px] leading-4 text-zinc-500 dark:text-zinc-300">Review: {item.reviewStatus}</span>
                             ) : null}
                           </div>
                         </td>
 
-                        <td className="px-4 py-3.5">
-                          {playground ? <OutreachStatusIcons status={buildOutreachStatus(item)} /> : <RecipientOutreachStatus lead={item} />}
+                        <td className="px-4 py-3.5 text-center">
+                          {showContactDetails ? (
+                            <CampaignLeadSentSummary
+                              emailRows={leadEmailTrackingRows(item)}
+                              whatsappStatus={buildOutreachStatus(item).whatsapp}
+                              whatsappIcon={<WhatsAppIcon className="h-3.5 w-3.5" />}
+                              onOpen={openContactDetails}
+                            />
+                          ) : <OutreachStatusIcons status={buildOutreachStatus(item)} />}
                         </td>
 
                         <td className="px-4 py-3.5 text-right">
@@ -4711,6 +4695,7 @@ function CampaignDetailView({ campaignId, isRoundtable }: { campaignId: string; 
                           size="icon"
                           className="h-8 w-8 rounded-md border border-zinc-300/80 bg-white/82 text-zinc-500 hover:border-zinc-300 hover:bg-white hover:text-zinc-900"
                           onClick={() => handleCopyLeadDetails(item)}
+                          aria-label="Copy lead details"
                           title={isLeadReadOnly ? "Lead actions are blocked" : "Copy lead details"}
                           disabled={isLeadReadOnly}
                         >
@@ -4922,6 +4907,18 @@ function CampaignDetailView({ campaignId, isRoundtable }: { campaignId: string; 
           </div>
         )}
       </LeadSheetPanel>
+
+      {canManageLeadActions && !playground && contactDetailsLead && (
+        <CampaignLeadContactDialog
+          leadName={contactDetailsLead.employeeName}
+          phones={contactDetailsLead.contactPhones ?? campaignLeadPhones(contactDetailsLead.phone, null)}
+          emailRows={leadEmailTrackingRows(contactDetailsLead)}
+          whatsappStatus={buildOutreachStatus(contactDetailsLead).whatsapp}
+          whatsappIcon={<WhatsAppIcon className="h-4 w-4" />}
+          onCopy={isLeadMarketingOptedOut(contactDetailsLead) ? undefined : (value) => copyLeadText(value, "Copied")}
+          onClose={() => setContactDetailsLeadId(null)}
+        />
+      )}
 
       {/* Hidden file inputs (separate) */}
       <input
