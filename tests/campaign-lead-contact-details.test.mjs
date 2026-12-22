@@ -105,3 +105,18 @@ test("lead clipboard text includes every current address and phone number", () =
   const single = formatCampaignLeadClipboard(lead, [primaryEmail], []);
   assert.ok(single.includes(`Email: ${primaryEmail}\nPhone: -`));
 });
+
+test("email-only delivery details show the count and copy controls without phone or WhatsApp", () => {
+  const rows = emailTracking.emailTrackingRows(emails, emails.map(email => ({
+    email, stage: 0, status: "sent",
+  })), primaryEmail);
+  const summary = renderToStaticMarkup(createElement(CampaignLeadSentSummary, { emailRows: rows }));
+  assert.match(summary, />2\/2</);
+  assert.doesNotMatch(summary, /WhatsApp/);
+
+  const dialog = renderToStaticMarkup(createElement(CampaignLeadContactDialog, {
+    leadName: "Inbox test", phones: [], emailRows: rows, onCopy() {},
+  }));
+  assert.doesNotMatch(dialog, /Phone numbers|WhatsApp/);
+  for (const email of emails) assert.ok(dialog.includes(`aria-label="Copy email ${email}"`));
+});

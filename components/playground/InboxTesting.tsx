@@ -202,7 +202,7 @@ export function InboxTesting() {
         <p className="mt-1 text-sm text-zinc-500">{test.webhook?.name || "Removed webhook"} · {test.webhook?.campaignPurpose === "playground" ? "Playground" : `Normal · ${test.webhook?.departmentLabel}`}</p>
         <p className="mt-1 text-xs text-zinc-400">{new Date(test.createdAt).toLocaleString()}</p>
         {!activeWebhook && <p role="status" className="mt-3 text-sm text-amber-700">The selected webhook is inactive or deleted. Activate it in its mail webhook list before sending.</p>}
-        <p className="mt-3 text-xs leading-5 text-zinc-500">Sent confirms the delivery callback. Check the recipient inbox for placement. Queued emails follow the existing campaign sending schedule.</p>
+        <p className="mt-3 text-xs leading-5 text-zinc-500">Sent means Outlook accepted the email. Check the recipient inbox to confirm delivery.</p>
       </div>
       <InboxTestLeadSheet key={test.id} testId={test.id} recipients={test.recipients} selected={selected} onSelectionChange={setSelected} onSend={ids => void handleSend(ids)} busy={busy} activeWebhook={activeWebhook} sendErrors={sendErrors} />
     </section>}
