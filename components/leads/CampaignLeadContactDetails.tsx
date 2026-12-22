@@ -59,12 +59,12 @@ export function CampaignLeadContactSummary({ emails, phones, links, onOpen }: {
 
 export function CampaignLeadSentSummary({ emailRows, whatsappStatus, whatsappIcon, onOpen }: {
   emailRows: EmailRows;
-  whatsappStatus: WhatsAppStatus;
-  whatsappIcon: ReactNode;
+  whatsappStatus?: WhatsAppStatus;
+  whatsappIcon?: ReactNode;
   onOpen: () => void;
 }) {
   const { sent, total } = initialEmailSummary(emailRows);
-  const [whatsappLabel, , whatsappIconColor] = whatsappStates[whatsappStatus];
+  const whatsapp = whatsappStatus ? whatsappStates[whatsappStatus] : undefined;
   const emailLabel = total ? `Initial email: ${sent} of ${total} addresses sent.` : "No current email addresses.";
   const states = emailRows.filter(({ isCurrent }) => isCurrent).flatMap(({ deliveries }) => deliveries.map(({ status }) => status));
   const failed = states.includes("failed");
@@ -75,14 +75,16 @@ export function CampaignLeadSentSummary({ emailRows, whatsappStatus, whatsappIco
     : uncertain || hasWorkInProgress || (sent > 0 && sent < total) ? "text-amber-700 dark:text-amber-300"
       : sent > 0 ? "text-blue-700 dark:text-blue-300" : "text-zinc-500";
   const emailNotice = needsAttention ? " Some email deliveries need attention." : "";
-  const label = `Delivery details. WhatsApp: ${whatsappLabel}. ${emailLabel}${emailNotice}`;
+  const label = `Delivery details. ${whatsapp ? `WhatsApp: ${whatsapp[0]}. ` : ""}${emailLabel}${emailNotice}`;
   return (
     <button type="button" aria-haspopup="dialog" aria-label={label} title={label}
       className={`${detailButtonClass} whitespace-nowrap`} onClick={onOpen}>
-      <span className={`inline-flex items-center ${whatsappIconColor}`} aria-hidden="true">
-        {whatsappIcon}
-      </span>
-      <span className="inline-flex items-center gap-1 border-l border-zinc-200 pl-1.5 dark:border-zinc-700" aria-hidden="true">
+      {whatsapp && (
+        <span className={`inline-flex items-center ${whatsapp[2]}`} aria-hidden="true">
+          {whatsappIcon}
+        </span>
+      )}
+      <span className={`inline-flex items-center gap-1 ${whatsapp ? "border-l border-zinc-200 pl-1.5 dark:border-zinc-700" : ""}`} aria-hidden="true">
         <Mail className={`h-3.5 w-3.5 ${emailIconColor}`} />
         <span className="tabular-nums">
           {total ? `${sent}/${total}` : "—"}
@@ -121,8 +123,8 @@ export function CampaignLeadContactDialog({
   leadName: string;
   phones: string[];
   emailRows: EmailRows;
-  whatsappStatus: WhatsAppStatus;
-  whatsappIcon: ReactNode;
+  whatsappStatus?: WhatsAppStatus;
+  whatsappIcon?: ReactNode;
   onCopy?: (value: string) => void;
   onClose: () => void;
 }) {
@@ -138,7 +140,7 @@ export function CampaignLeadContactDialog({
     };
   }, []);
 
-  const [whatsappLabel, whatsappColor] = whatsappStates[whatsappStatus];
+  const whatsapp = whatsappStatus ? whatsappStates[whatsappStatus] : undefined;
 
   return (
     <dialog ref={dialog} aria-labelledby={titleId}
@@ -195,7 +197,7 @@ export function CampaignLeadContactDialog({
               </ul>
             </section>
           )}
-          {(phones.length > 0 || whatsappStatus !== "pending") && (
+          {(phones.length > 0 || (whatsapp && whatsappStatus !== "pending")) && (
             <section aria-label="Phone numbers and WhatsApp delivery">
               {phones.length > 0 && (
                 <>
@@ -210,10 +212,12 @@ export function CampaignLeadContactDialog({
                   </ul>
                 </>
               )}
-              <div aria-label="Lead WhatsApp status" className="mt-2 flex items-center justify-between gap-3 px-1 text-xs">
-                <span className="flex items-center gap-1.5 text-zinc-700 dark:text-zinc-200">{whatsappIcon} WhatsApp</span>
-                <DeliveryLabel label={whatsappLabel} color={whatsappColor} />
-              </div>
+              {whatsapp && (
+                <div aria-label="Lead WhatsApp status" className="mt-2 flex items-center justify-between gap-3 px-1 text-xs">
+                  <span className="flex items-center gap-1.5 text-zinc-700 dark:text-zinc-200">{whatsappIcon} WhatsApp</span>
+                  <DeliveryLabel label={whatsapp[0]} color={whatsapp[1]} />
+                </div>
+              )}
             </section>
           )}
         </div>
